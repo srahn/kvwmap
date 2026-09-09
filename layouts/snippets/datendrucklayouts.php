@@ -502,7 +502,10 @@
 									<td><input type="text" name="bgwidth" value="<? echo $this->ddl->selectedlayout[0]['bgwidth'] ?>" size="5"></td>
 								</tr>
 								<tr>
-									<td width="50%" style="border-right:1px solid #C3C7C3" colspan=4><input type="file" name="bgsrc" size="10"></td>
+									<td width="50%" style="border-right:1px solid #C3C7C3" colspan=4>
+										<input type="file" name="bgsrc" size="10">
+										<span data-tooltip="Es werden nur Dateien im jpeg-Format unterstützt."></span>
+									</td>
 									<td>&nbsp;y:</td>
 									<td style="border-right:1px solid #C3C7C3"><input type="text" name="bgposy" value="<? echo $this->ddl->selectedlayout[0]['bgposy'] ?>" size="5"></td>
 									<td>&nbsp;Höhe:</td>
@@ -603,7 +606,7 @@
 																id="posx_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																type="number"
 																min="-596"
-																max="596"
+																max="1200"
 																title="<? echo $strTitlePosx; ?>"
 																name="posx_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['xpos']; ?>"
@@ -620,7 +623,7 @@
 																id="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																type="number"
 																min="0"
-																max="596"
+																max="1200"
 																title="<? echo $strTitleWidth; ?>"
 																name="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['width']; ?>"
@@ -785,14 +788,19 @@
 												</label>
 											</td>
 											<td>
-												<input
-													id="border_<? echo $this->ddl->attributes['the_geom']; ?>"
-													type="checkbox"
-													name="border_<? echo $this->ddl->attributes['the_geom']; ?>"
-													value="1"
-													style="margin-left: 0px;"<?
-													echo ($this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['border'] == '1' ? ' checked="true"' : ''); ?>
-												>
+												<? echo output_select(
+													'border_' . $this->ddl->attributes['the_geom'],
+													[
+														['value' => 0, 'output' => 'nein'],
+														['value' => 1, 'output' => 'ja'],
+														['value' => 2, 'output' => 'andere Objekte ausblenden'],
+													],
+													$this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['border'],
+													null,
+													null,
+													null,
+													'width: 190px'
+												); ?>
 											</td>
 											<td></td>
 										</tr>
@@ -819,7 +827,7 @@
 												>
 											</td>
 											<td width="60px">&nbsp;Rand:</td>
-											<td><input	type="text" name="fontsize_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['fontsize']; ?>" size="5">m</td>
+											<td><input	type="text" name="fontsize_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['fontsize']; ?>" size="5"> m</td>
 											<td colspan="3"></td>
 										</tr><?
 									}
@@ -906,10 +914,19 @@
 											</tr>
 											<tr>
 												<td>&nbsp;y:</td>
-												<td style="border-right:1px solid #C3C7C3"><input type="text" name="lineposy<? echo $i ?>" value="<? echo $this->ddl->selectedlayout[0]['lines'][$i]['posy'] ?>" size="5"></td>
-												<td>&nbsp;y:</td>
-												<td style="border-right:1px solid #C3C7C3"><input type="text" name="lineendposy<? echo $i ?>" value="<? echo $this->ddl->selectedlayout[0]['lines'][$i]['endposy'] ?>" size="5"></td>
-												<td colspan="2"></td>
+												<td style="border-right:1px solid #C3C7C3">
+													<input type="text" name="lineposy<? echo $i ?>" value="<? echo $this->ddl->selectedlayout[0]['lines'][$i]['posy'] ?>" size="5">
+												</td>
+												<td>
+													&nbsp;y:
+												</td>
+												<td style="border-right:1px solid #C3C7C3">
+													<input type="text" name="lineendposy<? echo $i ?>" value="<? echo $this->ddl->selectedlayout[0]['lines'][$i]['endposy'] ?>" size="5">
+												</td>
+												<td colspan="2">
+													Linienfarbe:<br><?
+													echo $this->ddl->output_color_select('linecolor' . $i, $this->ddl->selectedlayout[0]['lines'][$i]['linecolor']); ?>
+												</td>
 											</tr>
 											<tr>
 												<td colspan="2" valign="bottom" style="border-top:1px solid #C3C7C3;border-right:1px solid #C3C7C3">&nbsp;unterhalb&nbsp;von:</td>
@@ -970,9 +987,13 @@
 										<td style="border-right:1px solid #C3C7C3"><input type="text" name="rectposy<? echo $i ?>" value="<? echo $this->ddl->selectedlayout[0]['rectangles'][$i]['posy'] ?>" size="5"></td>
 										<td>&nbsp;y:</td>
 										<td style="border-right:1px solid #C3C7C3"><input type="text" name="rectendposy<? echo $i ?>" value="<? echo $this->ddl->selectedlayout[0]['rectangles'][$i]['endposy'] ?>" size="5"></td>
-										<td colspan="2">
+										<td>
+											Linienfarbe:
+											<? echo $this->ddl->output_color_select('rectlinecolor' . $i, $this->ddl->selectedlayout[0]['rectangles'][$i]['linecolor']);	?>
+										</td>
+										<td>
 											Füllfarbe:
-											<? echo $this->ddl->output_color_select('rectcolor' . $i, $this->ddl->selectedlayout[0]['rectangles'][$i]['color']);	?>
+											<? echo $this->ddl->output_color_select('rectbgrcolor' . $i, $this->ddl->selectedlayout[0]['rectangles'][$i]['bgrcolor']);	?>
 										</td>
 									</tr>
 									<tr>

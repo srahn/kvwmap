@@ -1688,6 +1688,36 @@ function str_space($string, $split_length = 1) {
 }
 
 /**
+ * Splittet eine ID in ihre Bestandteil
+ * Wenn die id kein Unterstrich enthält, wird sie als layer oder rollenlayer interpretiert
+ * Wenn die id negativ ist liefere sie positiv zurück und setze den Typ auf rollenlayer
+ * Wenn die id einen Unterstrich enthält, wird der erste Teil als Typ und der zweite Teil als ID interpretiert
+ * @param string $id Die zu splittende ID
+ * @return array Das Array mit den aufgeteilten Bestandteilen, erstes Element ist die ID, zweites Element ist der Typ
+ */
+function split_id($id): array {
+	if (strpos($id, '_') === false) {
+		if ($id > 0) {
+			return [$id, 'layer'];
+		}
+		else {
+			return [abs($id), 'rollenlayer'];
+		}
+	}
+	$parts = explode('_', $id, 2);
+	if ($parts[0] === 'cl') {
+		return [$parts[1], 'collection_layer'];
+	}
+	if ($parts[0] === 'cg') {
+		return [$parts[1], 'collection_group'];
+	}
+	if ($parts[0] === 'c') {
+		return [$parts[1], 'collection'];
+	}
+	return [$parts[1], $parts[0]];
+}
+
+/**
  * Zeigt Text in einem Java-Script Alarmfenster an
  */
 function showAlert($text) {
@@ -2308,16 +2338,19 @@ function replace_params_link($str, $params, $layer_id) {
 * Funktion sendet e-mail mit Dateien im Anhang
 * siehe [http://www.php-einfach.de/codeschnipsel_1114.php](http://www.php-einfach.de/codeschnipsel_1114.php)
 *
-* @param $attachement String Pfad zur Datei, die als Anhang an die E-Mail angehängt werden soll.
+* @param $attachment String Pfad zur Datei, die als Anhang an die E-Mail angehängt werden soll.
 * mail_att("from name", "from@domain", "empf@domain", "ccempf@dmain", "reply@domain", "Email mit Anhang", "Im Anhang sind mehrere Datei", '/var/www/logs/kvwmap/mail_queue/anhang.txt', 'to name');
 *	Wenn eine E-Mail ohne Attachment gesendet werden soll, muss der Parameter einen leeren String enthalten.
 */
-function mail_att($from_name, $from_email, $to_email, $cc_email, $reply_email, $subject, $message, $attachement, $mode, $smtp_server, $smtp_port, $to_name = 'Empfänger', $reply_name = 'WebGIS-Server', $bcc = null) {
+function mail_att($from_name, $from_email, $to_email, $cc_email, $reply_email, $subject, $message, $attachment, $mode, $smtp_server, $smtp_port, $to_name = 'Empfänger', $reply_name = 'WebGIS-Server', $bcc = null) {
 	$success = false;
 	switch ($mode) {
 		case 'sendEmail async': {
 			# Erstelle Befehl für sendEmail und schreibe in mail queue Verzeichnis.
-			$str = array('to_email' => trim($to_email), 'from_email' => trim($from_email), 'from_name' => $from_name, 'cc_email' => trim($cc_email), 'subject' => $subject, 'message' => $message, 'attachment' => $attachement);
+			$str = array('to_email' => trim($to_email), 'from_email' => trim($from_email), 'from_name' => $from_name, 'cc_email' => trim($cc_email), 'subject' => $subject, 'message' => $message);
+			if ($attachment) {
+				$str['attachment'] = $attachment;
+			}
 			if(!is_dir(MAILQUEUEPATH)){
 				mkdir(MAILQUEUEPATH);
 				chmod(MAILQUEUEPATH, 'g+w');
@@ -2376,16 +2409,16 @@ function mail_att($from_name, $from_email, $to_email, $cc_email, $reply_email, $
 			$botschaft.="Content-type: text/plain; charset=UTF-8\n\n";
 			$botschaft.= $message;
 
-			if ($attachement) {
+			if ($attachment) {
 				$botschaft.="\n\n";
 				$botschaft.="\n--$grenze\n";
 
-				$botschaft.="Content-Type: application/octetstream;\n\tname=" . basename($attachement) . "\n";
+				$botschaft.="Content-Type: application/octetstream;\n\tname=" . basename($attachment) . "\n";
 				$botschaft.="Content-Transfer-Encoding: base64\n";
-				$botschaft.="Content-Disposition: attachment;\n\tfilename=" . basename($attachement) . "\n\n";
+				$botschaft.="Content-Disposition: attachment;\n\tfilename=" . basename($attachment) . "\n\n";
 
-				$zeiger_auf_datei=fopen($attachement,"rb");
-				$inhalt_der_datei=fread($zeiger_auf_datei,filesize($attachement));
+				$zeiger_auf_datei=fopen($attachment,"rb");
+				$inhalt_der_datei=fread($zeiger_auf_datei,filesize($attachment));
 				fclose($zeiger_auf_datei);
 
 				$inhalt_der_datei=chunk_split(base64_encode($inhalt_der_datei));

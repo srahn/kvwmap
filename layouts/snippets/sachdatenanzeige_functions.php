@@ -163,7 +163,7 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 		});
 	}
 
-	toggle_layer = function(tab, layer_id){
+	toggle_layer = function(tab, layer_id, collection_layer_layer_id = null) {
 		enclosingForm.active_layer_id.value = layer_id;
 		var active_tab = document.querySelector('.gle_layer_tab.active_tab');
 		active_tab.classList.remove("active_tab");
@@ -175,7 +175,7 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 		var layer_to_open = document.querySelector('#result_' + layer_id);
 		layer_to_open.classList.remove('collapsedfull');
 		scrollto_saved_position();
-		ahah('index.php?go=set_last_query_layer', 'layer_id=' + layer_id, [], []);
+		ahah('index.php?go=set_last_query_layer', `layer_id=${collection_layer_layer_id ? collection_layer_layer_id : layer_id}`, [], []);
 	}
 
 	check_visibility_rule = function(layer_id, rule, scope, k) {
@@ -186,12 +186,14 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 				field = scope.querySelector('.attr_' + layer_id + '_' + rule.attribute);
 			}
 			else {
-				field = document.getElementById(layer_id + '_' + rule.attribute + '_' + k);
-				if (!field) {
-					field = document.getElementById(layer_id + '_' + rule.attribute + '_' + '0_' + k);		// Radiobuttons haben noch einen Zähler zusätzlich
+				field = document.querySelector('#value_' + layer_id + '_' + rule.attribute + '_' + k + ' ' + '.attr_' + layer_id + '_' + rule.attribute);
+				// field = document.getElementById(layer_id + '_' + rule.attribute + '_' + k);
+			if (!field) {
+					field = document.querySelector('#value_' + layer_id + '_' + rule.attribute + '_' + k + ' ' + '.attr_' + layer_id + '_' + rule.attribute);
+					// field = document.getElementById(layer_id + '_' + rule.attribute + '_' + '0_' + k);		// Radiobuttons haben noch einen Zähler zusätzlich
 				}
 			}
-			return field_has_value(field, rule.operator, rule.value);
+			return field === null ? false : field_has_value(field, rule.operator, rule.value);
 		}
 		// Logische Gruppe (AND / OR)
 		if (rule.logic && Array.isArray(rule.rules)) {
@@ -303,11 +305,15 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 			}
 		}
 		else {
-			if (operator == 'IN') {
-				return Array.isArray(value) && value.includes(field_value);
-			}
-			else {
-				return eval("'" + field_value + "' " + operator + " '" + value + "'");
+			switch (operator) {
+				case 'IN' :
+					return Array.isArray(value) && value.includes(field_value);
+				break;
+				case 'NOT IN' :
+					return Array.isArray(value) && !value.includes(field_value);
+				break;
+				default :
+					return eval("'" + field_value + "' " + operator + " '" + value + "'");
 			}
 		}
 	}

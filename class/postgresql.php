@@ -46,6 +46,7 @@ class pgdatabase {
 	var $connection_id;
 	var $error;
 	var $dbName;
+	public array $prepared_params;
 
 	function __construct() {
 		global $debug;
@@ -1171,14 +1172,27 @@ FROM
 					exit;
 				}
 				# gebe Fehlermeldung aus.
-				$ret[1] = $ret['msg'] = sql_err_msg('Fehler bei der Abfrage der PostgreSQL-Datenbank:' . $sql, $sql, $ret['msg'], 'error_div_' . rand(1, 99999));
-				$this->gui->add_message($ret['type'], $ret['msg']);
-				// echo $sql; exit;
-				header('error: true');	// damit ajax-Requests das auch mitkriegen
+				$err_msg = 'Fehler bei der Abfrage der PostgreSQL-Datenbank:' . $sql;
+				if ($this->gui) {
+					$ret[1] = $ret['msg'] = sql_err_msg($err_msg, $sql, $ret['msg'], 'error_div_' . rand(1, 99999));
+					$this->gui->add_message($ret['type'], $ret['msg']);
+					// echo $sql; exit;
+					header('error: true');	// damit ajax-Requests das auch mitkriegen
+				}
+				else {
+					echo $err_msg;
+				}
 			}
 		}
 		$this->success = $ret['success'];
 		return $ret;
+	}
+
+	function get_prepared_sql($sql, $params) {
+		foreach ($params as $i => $param) {
+			$sql = str_replace('$' . ($i + 1), $param, $sql);
+		}
+		return $sql;
 	}
 
 	function build_temporal_filter($tablenames){
@@ -2176,7 +2190,7 @@ FROM
     return $FlurstKennz;
   }
   
-  function getALBData($FlurstKennz, $without_temporal_filter = false, $oid_column, $eigentuemer_vcheck = NULL){		
+  function getALBData($FlurstKennz, $without_temporal_filter = false, $oid_column){		
 		$sql ="
 			SELECT  
 				f." . $oid_column . "::text as oid, 
@@ -2202,7 +2216,6 @@ FROM
 				f.endet,
 				gem.endet as gem_endet,
 				g.endet as g_endet
-				" . ($eigentuemer_vcheck? ',' . $eigentuemer_vcheck['expression'] : '') . "
 			FROM 
 				alkis.ax_kreisregion AS k, 
 				alkis.ax_gemeinde as g, 
@@ -2249,7 +2262,6 @@ FROM
 					f.endet,
 					gem.endet as gem_endet,
 					g.endet as g_endet
-					" . ($eigentuemer_vcheck? ", true as " . $eigentuemer_vcheck['attribute'] : '') . "
 				FROM 
 					alkis.ax_historischesflurstueckohneraumbezug as f 
 					LEFT JOIN alkis.ax_gemarkung AS gem ON f.gemarkungsnummer=gem.gemarkungsnummer AND f.land = gem.land 

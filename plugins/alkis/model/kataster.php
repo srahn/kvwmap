@@ -593,6 +593,73 @@ class flurstueck {
 		}
 		return $Eigentuemer;
 	}
+
+	function outputAlleEigentuemer($stelle){	?>
+		<table border="0" cellspacing="0" cellpadding="2">
+			<? 
+			for ($b=0; $b < count_or_0($this->Buchungen);$b++) {
+				$BestandStr = $this->Buchungen[$b]['bezeichnung'].' ';
+				if ($this->Buchungen[$b]['anteil'] != '') {
+					if ($this->Buchungen[$both]['anteil'] == '99999/99999') {
+						$BestandStr.= '<br>Anteil nicht ermittelbar an Miteigentumsanteil am Grundstück';
+					}
+					else {
+						$BestandStr.= 'zu '.$this->Buchungen[$b]['anteil'] . ', ';
+					}
+				}
+				$BestandStr.='<a target="root" href="index.php?go=Grundbuchblatt_Auswaehlen_Suchen&selBlatt='.$this->Buchungen[$b]['bezirk'].'-'.$this->Buchungen[$b]['blatt'].'&csrf_token=' . $_SESSION['csrf_token'] . '">'.$this->Buchungen[$b]['bezirk'].'-'.ltrim($this->Buchungen[$b]['blatt'], '0').'</a>';
+				$BestandStr.=' '.str_pad($this->Buchungen[$b]['pruefzeichen'],3,' ',STR_PAD_LEFT);
+				$BestandStr.=', Laufende Nummer '.str_pad(intval($this->Buchungen[$b]['bvnr']),4,' ',STR_PAD_LEFT);
+				if($this->Buchungen[$b]['sondereigentum'] != ''){
+					$BestandStr.='<br><br>verbunden mit Sondereigentum an '.$this->Buchungen[$b]['sondereigentum'].'. Nr. '.$this->Buchungen[$b]['auftplannr'].' laut Aufteilungsplan.';
+				} ?>
+				<tr>
+					<td class="fett">Buchung:</td>
+				</tr>
+				<tr>
+					<td colspan="2" style="padding-left: 20px"><? echo $BestandStr; ?></td>
+				</tr>
+				<? if($this->Buchungen[$b]['buchungstext'] != ''){ ?>
+				<tr>
+					<td class="fett">Buchungstext:</td>
+				</tr>
+				<tr>
+					<td colspan="2" style="padding-left: 20px">
+						<? echo nl2br($this->Buchungen[$b]['buchungstext']); ?>
+					</td>
+				</tr>
+			<?	} 
+				if($this->Buchungen[$b]['blattart'] == 3000){ ?>
+				<tr>
+					<td></td>
+					<td colspan="2">Im Grundbuch noch nicht gebucht.</td>
+				</tr>
+			<? }
+				?>
+				<tr>
+					<td class="fett">
+					<? 	if($this->Buchungen[$b]['buchungsart'] >= 2101){
+								echo 'Berechtigter';
+							}
+							else{
+								echo 'Eigentümer';
+							}
+					?>:
+					</td>
+				</tr>
+				<tr>
+					<td colspan="3">
+						<table>				<?
+						if ($this->Buchungen[$b]['eigentuemerliste']) {
+							echo $this->outputEigentuemer(key($this->Buchungen[$b]['eigentuemerliste']), $this->Buchungen[$b]['eigentuemerliste'], 'Long', $stelle->isFunctionAllowed('Adressaenderungen'), NULL, $this->database);
+						}
+				?>	</table>
+					</td>
+				</tr>
+	<?	} ?>
+		</table>
+	<?
+	}
 	
 	function orderEigentuemer($gml_id, &$Eigentuemerliste, $order){
 		# Diese funktion durchläuft den Rechtsverhältnisbaum und vergibt für jeden Eigentümer eine order, die sich fortlaufend erhöht.
@@ -1551,9 +1618,9 @@ class flurstueck {
     return $Vorgaenger;
   }
 
-  function readALB_Data($FlurstKennz, $without_temporal_filter = false, $oid_column, $eigentuemer_vcheck = NULL) {
+  function readALB_Data($FlurstKennz, $without_temporal_filter = false, $oid_column) {
     $this->debug->write("<p>kataster.php flurstueck->readALB_Data (vom Flurstück)",4);
-    $ret=$this->database->getALBData($FlurstKennz, $without_temporal_filter, $oid_column, $eigentuemer_vcheck);
+    $ret=$this->database->getALBData($FlurstKennz, $without_temporal_filter, $oid_column);
     if ($ret[0] AND DBWRITE) {
       $errmsg ='<p>kvwmap readALB_Data Abfragen der ALB-Flurstücksdaten';
       $errmsg.='in line: '.__LINE__.'<br>'.$ret[1];
@@ -1620,9 +1687,6 @@ class flurstueck {
 		}
     # Abfragen der Nutzungen
     $this->Nutzung=$this->getNutzung();
-		if ($eigentuemer_vcheck) {
-			$this->eigentuemer_vcheck_value = $rs[$eigentuemer_vcheck['attribute']];
-		}
   }
 
   function getFlstListe($GemID, $GemkgID, $FlurID, $FlstID, $history_mode = 'aktuell') {
