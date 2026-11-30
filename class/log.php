@@ -26,22 +26,23 @@ class Debugger {
 			$_SESSION = array();
 		}
 		$this->filename = LOGPATH . (dirname($filename) != '.' ? dirname($filename) . '/' : '') . (array_key_exists('login_name', $_SESSION) ? $_SESSION['login_name'] : '') . basename($filename);
-		if (!file_exists($this->filename)) {
-			touch($this->filename);
-			chmod($this->filename, 0660);
-		}
-		$this->fp = fopen($this->filename, $mode);
 		$this->mime_type = $mime_type;
 		$this->level;
 		$this->user_funktion = '';
 		$this->timestamp =  date('Y-m-d H:i:s', time());
 
-		if ($this->mime_type == 'text/html') {
-			fwrite($this->fp,"<html>\n<head>\n  <title>kvwmap Debug-Datei</title>\n<META http-equiv=Content-Type content='text/html; charset=UTF-8'>\n</head>\n<body>");
-			fwrite($this->fp,"<h2>Debug Datei</h2>");
-		}
-		else {
-			fwrite($this->fp, 'Starte Debugging am ' . date("Y-m-d H:i:s") . PHP_EOL);
+		// Debug-Datei nur schreiben wenn DEBUG_LEVEL > 0
+		if (DEBUG_LEVEL > 0) {
+			if (!file_exists($this->filename)) {
+				touch($this->filename);
+				chmod($this->filename, 0660);
+			}
+			$this->fp = fopen($this->filename, $mode);
+			if ($this->mime_type == 'text/html') {
+				fwrite($this->fp,"<html>\n<head>\n  <title>kvwmap Debug-Datei</title>\n<META http-equiv=Content-Type content='text/html; charset=UTF-8'>\n</head>\n<body>");
+				fwrite($this->fp,"<h2>Debug Datei</h2>");
+			}
+			fwrite($this->fp, 'Starte Debugging am ' . date("d.m.Y H:i:s") . PHP_EOL);
 		}
 	}
 
@@ -50,7 +51,7 @@ class Debugger {
 		if ($echo) {
 			echo '<br>' . $msg;
 		}
-		if ($level >= DEBUG_LEVEL) {
+		if (DEBUG_LEVEL > 0 AND $level >= DEBUG_LEVEL) {
 			if ($this->mime_type == 'text/html') {
 				fwrite($this->fp, "\n<br>");
 			}

@@ -666,34 +666,6 @@ class PgObject {
 		}
 		return $results;
 	}
-	/* Für Postgres Version in der RETURNING zusammen mit RULE und Bedingung funktioniert. 
-	function create($data = '') {
-		if (!empty($data))
-			$this->data = $data;
-
-		$values = array_map(
-			function($value) {
-				return (is_array($value) ? "{" . implode(", ", $value) . "}" : $value);
-			},
-			$this->getValues()
-		);
-
-		$sql = "
-			INSERT INTO " . $this->qualifiedTableName . " (
-				" . implode(', ', $this->getKeys()) . "
-			)
-			VALUES (" .
-				"'" . implode("', '", $values) . "'
-			)
-			RETURNING id
-		";
-		$this->debug->show('create sql: ' . $sql, $this->show);
-		$query = pg_query($this->database->dbConn, $sql);
-		$row = pg_fetch_assoc($query);
-		$this->set($this->identifier, $row[$this->identifier]);
-		return $this->get('id');
-	} */
-
 
 	/*
 	* Function insert new dataset if not exists else update it with data values

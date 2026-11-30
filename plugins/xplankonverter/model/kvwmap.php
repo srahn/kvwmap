@@ -117,15 +117,18 @@
 
 				# Create Konvertierung and get konvertierung_id
 				$konvertierung = new Konvertierung($GUI);
-				$konvertierung->create(
-					$xp_plan->get_anzeige_name(),
-					$GUI->Stelle->epsg_code,
-					$GUI->user->rolle->epsg_code,
-					$planart,
-					$GUI->Stelle->id,
-					$GUI->user->id
-				);
-				
+				$result = $konvertierung->create(array(
+					"bezeichnung" => $xp_plan->get_anzeige_name(),
+					"geom_precision" => 15,
+					"epsg" => $GUI->Stelle->epsg_code,
+					"input_epsg" => $GUI->user->rolle->epsg_code,
+					"output_epsg" => $GUI->Stelle->epsg_code,
+					"planart" => $planart,
+					"uploaded_xplan_gml_file_name" => $konvertierung->config['plan_file_name'],
+					"stelle_id" => $GUI->Stelle->id,
+					"user_id" => $GUI->user->id
+				));
+				// ToDo: Hier Fehler abfangen und behandeln.
 				$konvertierung_id = $konvertierung->get_id();
 				$xp_plan->set('konvertierung_id', $konvertierung_id);
 				//$xp_plan->update();
@@ -360,7 +363,6 @@
 		try {
 			$upload_validation_result = $konvertierung->validate_uploaded_files($upload_path, $upload_files, ($GUI->formvars['digital_mv'] === 'true' ? 'MV' : null));
 			if (!$upload_validation_result['success']) {
-				$upload_validation_result['msg'] = $msg . ' ' . $upload_validation_result['msg']; 
 				return $upload_validation_result;
 			}
 		} catch (Exception $ex) {
@@ -384,7 +386,7 @@
 			return $result_zusammenzeichnung;
 		}
 
-		$msg = $konvertierung->config['title'];
+		$msg .= $konvertierung->config['title'];
 
 		if ($konvertierung->get('planart') == 'FP-Plan') {
 			if (file_exists($upload_path . $zip_dir . 'Einzelfassungen.gml')) {
@@ -404,26 +406,35 @@
 		# Hochgeladene Zusammenzeichnung hat Prüfung im XPlanValidator bestanden
 		# Create Konvertierung and get konvertierung_id
 		# Bezeichnung wird später wenn die Zusammenzeichnung eingelesen wurde noch entsprechend der Zusammenzeichnung.gml aktualisiert.
-		$konvertierung_id = $result = $konvertierung->create(
-			$GUI->konvertierung->config['title'] . ' aus Datei ' . $upload_file['name'],
-			$GUI->Stelle->epsg_code,
-			$GUI->user->rolle->epsg_code,
-			$GUI->formvars['planart'],
-			$konvertierung->stelle_id, // wurde bei der Validierung des ags ermittelt (fn: validate_ags_in_name)
-			$GUI->user->id,
-			$konvertierung->get_plan_file_name()
+		$data = array(
+			"bezeichnung" => $GUI->konvertierung->config['title'] . ' aus Datei ' . $upload_file['name'],
+			"geom_precision" => 15,
+			"gml_layer_group_id" => null,
+			"epsg" => $GUI->Stelle->epsg_code,
+			"input_epsg" => $GUI->user->rolle->epsg_code,
+			"output_epsg" => $GUI->Stelle->epsg_code,
+			"planart" => $GUI->formvars['planart'],
+			"uploaded_xplan_gml_file_name" => ($konvertierung->get_plan_file_name() ?: $konvertierung->config['plan_file_name']),
+			"stelle_id" => ($konvertierung->stelle_id ?: $GUI->Stelle->id) , // wurde bei der Validierung des ags ermittelt (fn: validate_ags_in_name > get_stelle_id_from_ags) oder aus current stelle
+			"user_id" => $GUI->user->id
 		);
+		if (array_key_exists('konvertierung_id', $GUI->formvars) AND $GUI->formvars['konvertierung_id'] != '') {
+			$data['ersetzt_konvertierung_id'] = $GUI->formvars['konvertierung_id'];
+		}
+		$GUI->debug->write('Lege Konvertierung an mit data: ' . print_r($data, true));
+		$result = $konvertierung->create($data);
 		if (!$result['success']) {
 			return array(
 				'success' => false,
-				'msg' => 'Fehler beim Anlegen der Konvertierung. ' . $result['msg']
+				'msg' => 'Fehler beim Anlegen der Konvertierung. ' . $result['msg'] . ' result: ' . print_r($result, true)
 			);
 		}
+		$konvertierung_id = $konvertierung->get_id();
 		$konvertierung->create_directories();
 
 		# move files from tmp to upload folder from konvertierung
 		rename($upload_path, $konvertierung->get_file_path('uploaded_xplan_gml'));
-		$msg .= '<br>Temporäre Dateien von ' . $upload_path . ' nach ' .  $konvertierung->get_file_path('uploaded_xplan_gml') . ' kopiert.';
+		$msg .= '<br>Temporäre Dateien im Verzeichnis ' .  $konvertierung->get_file_path('uploaded_xplan_gml') . ' gespeichert.<br>';
 
 		if ($GUI->formvars['skip_xplanvalidator'] === 'true') {
 			$msg .= $result_zusammenzeichnung['msg'];
@@ -456,8 +467,13 @@
 	};
 
 	$GUI->xplankonverter_import_plan = function($xplan_gml_path, $variante) use ($GUI) {
-		# Importiert die Datei, die im Job angegeben ist
 		$file_zusammenzeichnung = $GUI->konvertierung->get_file_path($xplan_gml_path) . $GUI->konvertierung->get_plan_file_name();
+		if (!file_exists($file_zusammenzeichnung)) {
+			$GUI->konvertierung->set('error_id', 1);
+			$GUI->konvertierung->update();
+			send_error('Datei ' . $file_zusammenzeichnung . ' zum einlesen in die Datenbank wurde auf dem Server nicht gefunden!', 'Planimport abgebrochen');
+			exit;
+		}
 
 		$gml_extractor = new Gml_extractor($GUI->pgdatabase, $file_zusammenzeichnung, 'xplan_gmlas_tmp_' . $GUI->user->id);
 

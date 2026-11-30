@@ -99,9 +99,14 @@ if (!defined('EPSGCODE_ALKIS')) {
 
 include(CLASSPATH . 'log.php');
 
-if (DEBUG_LEVEL > 0) {
-	$debug = new Debugger(DEBUGFILE);	# öffnen der Debug-log-datei
-}
+// if (array_key_exists('show_debugfile', $_REQUEST) AND $_REQUEST['show_debugfile'] != '') {
+// 	if (isset($_SESSION) AND array_key_exists('login_name', $_SESSION) AND $_SESSION['login_name'] === 'pkorduan') {
+// 		include(LOGPATH . (dirname(DEBUGFILE) != '.' ? dirname(DEBUGFILE) . '/' : '') . (array_key_exists('login_name', $_SESSION) ? $_SESSION['login_name'] : '') . basename(DEBUGFILE));
+// 		exit;
+// 	}
+// }
+
+$debug = new Debugger(DEBUGFILE);
 
 # Öffnen der Log-Dateien. Derzeit werden in den Log-Dateien nur die SQL-Statements gespeichert, die über execSQL ausgeführt werden.
 if (LOG_LEVEL > 0) {

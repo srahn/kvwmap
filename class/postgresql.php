@@ -80,7 +80,6 @@ class pgdatabase {
 	* @return boolean, True if success or set an error message in $this->err_msg and return false when fail to find the credentials or open the connection
 	*/
   function open($connection_id = 0, $flag = NULL) {
-		$this->debug->write("Open Database connection with connection_id: " . $connection_id, 4);
 		$this->connection_id = $connection_id;
 		$connection_string = $this->get_connection_string();
 		try {
