@@ -6,7 +6,7 @@
   "type": "object",
   "example": {
     "vorher": "287,standort_uuid:uuid;no_new_window",
-    "ref_layer_id": 289,
+    "ref_layer_id": 287,
     "ref_keys": [
       {
         "pkey": "uuid",
@@ -48,7 +48,7 @@
     },
     "display": {
       "description": "Ein Ausdruck der festlegt was im Formular angezeigt werden soll. Es ist ein SQL-Ausdruck der auf die Tabelle des übergeordneten Layers angewendet wird und Attributvariablen aus dem Layer enthalten kann, der dieses SubformFK-Attribut hat.",
-      "type": "String",
+      "type": "string",
       "draft": true
     },
     "display_type": {

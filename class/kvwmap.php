@@ -21088,43 +21088,61 @@ class db_mapObj{
 
 					# eingebettete SubFormulare mit Primärschlüssel(n)
 					case 'SubFormEmbeddedPK' : {
-						if ($attributes['options'][$i] != '') {
+						$opt = [];
+						if ($attributes['options_struct'][$i] != null) {
+							$opt = $attributes['options_struct'][$i];
+							$opt['subform_layer_id'] = $opt['ref_layer_id'];
+							unset($opt['ref_layer_id']);
+							foreach ($opt['ref_keys'] AS $keys) {
+								$opt['subform_pkeys'][] = $keys['pkey'] . (array_key_exists('fkey', $keys) ? ':' . $keys['fkey'] : '');
+							}
+							unset($opt['ref_keys']);
+							$opt['preview_attribute'] = $opt['vorschau'];
+							unset($opt['vorschaue']);
+						}
+						elseif ($attributes['options'][$i] != '') {
 							$options = explode(';', $attributes['options'][$i]);	# layer_id,pkey1,pkey2,preview_attribute; weitere Optionen // get_options
 							$subform = explode(',', $options[0]);
-							$attributes['subform_layer_id'][$i] = $subform[0];
-							$layer = $this->get_used_Layer($attributes['subform_layer_id'][$i]);
-							$attributes['subform_layer_privileg'][$i] = $layer['privileg'];
+							$opt['subform_layer_id'] = $subform[0];
 							for ($k = 1; $k < count($subform)-1; $k++) {
-								$attributes['subform_pkeys'][$i][] = $subform[$k];
+								$opt['subform_pkeys'][] = $subform[$k];
 							}
-							$attributes['preview_attribute'][$i] = $subform[$k];
+							$opt['preview_attribute'] = $subform[$k];
 							if ($options[1] != '') {
 								$further_options = explode(' ', $options[1]);				# die weiteren Optionen exploden (opt1 opt2 opt3)
 								for ($k = 0; $k < count($further_options); $k++) {
 									switch ($further_options[$k]) {
 										case 'no_new_window': {
-											$attributes['no_new_window'][$i] = true;
+											$opt['no_new_window'] = true;
 										} break;
 										case 'embedded': {															# Subformular soll embedded angezeigt werden
-											$attributes['embedded'][$i] = true;
+											$opt['embedded'] = true;
 										} break;
 										case 'list_edit': {															# nur Listen-Editier-Modus
-											$attributes['list_edit'][$i] = true;
+											$opt['list_edit'] = true;
 										} break;
 										case 'ref_edit': {															# die Referenzen sind direkt im SubForm editierbar
-											$attributes['ref_edit'][$i] = true;
+											$opt['ref_edit'] = true;
 										} break;
 										case 'reload': {																# die komplette Sachdatenanzeige soll neu geladen werden
-											$attributes['reload'][$i] = true;
+											$opt['reload'] = true;
 										} break;
 										case 'no_subform_reload': {											# die SubForm-Liste soll nicht neu geladen werden
-											$attributes['no_subform_reload'][$i] = true;
+											$opt['no_subform_reload'] = true;
 										} break;										
 										case 'show_count': {														# die Anzahl der Subform-Datensätze anzeigen
-											$attributes['show_count'][$i] = true;
+											$opt['show_count'] = true;
 										} break;										
 									}
 								}
+							}
+						}
+						// Die Optionen dem Attributes Array zuordnen
+						foreach ($opt as $key => $value) {
+							$attributes[$key][$i] = $value;
+							if ($key === 'subform_layer_id') {
+								$layer = $this->get_used_Layer($value);
+								$attributes['subform_layer_privileg'][$i] = $layer['privileg'];
 							}
 						}
 					} break;
@@ -23111,7 +23129,7 @@ DO $$
 
 			// Abhängigkeiten eintragen
 			foreach ($dependentAttributes as $depAttr) {
-					$dependents[$depAttr][] = $rs['name'];
+				$dependents[$depAttr][] = $rs['name'];
 			}
 
 
@@ -23737,6 +23755,7 @@ DO $$
 				l.layer_id = ul.layer_id AND
 				l.layer_id = '.$id.' AND 
 				ul.stelle_id = '.$this->Stelle_ID;
+		// echo '<br>get_used_layer sql: ' . $sql;
     $this->debug->write("<p>file:kvwmap class:db_mapObj->get_used_Layer - Lesen eines Layers:<br>" . $sql,4);
 		$ret = $this->db->execSQL($sql);
 		$layer = pg_fetch_array($ret[1]);

@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gdi-service.de/public/schemas/kvwmap/options/SubformPK.json",
+  "title": "SubformPK Optionen",
+  "description": "Optionen für kvwmap Formularelementtyp SubformPK. SubformPK definiert eine 1:n Beziehung zu einem untergeordneten Layer.",
+  "type": "object",
+  "example": {
+    "vorher": "287,uuid:standort_uuid;Kontrolle: datum kontrolleur;no_new_window show_count",
+    "ref_layer_id": 287,
+    "ref_keys": [
+      {
+        "pkey": "uuid",
+        "fkey": "baum_uuid"
+      }
+    ],
+    "vorschau" : "Kontrolle: ${datum} ${kontrolleur}",
+    "vorschau_type" : "html",
+    "window_type": "no_new_window",
+    "embedded" : true,
+    "link_type" : "html",
+    "max_subfeature" : 36,
+    "page_size" : 12
+  },
+  "properties": {
+    "ref_layer_id": {
+      "description": "Die id des untergeordneten Layers. SubFormPK referenced to a sub layer, SubFormFK to a parent layer.",
+      "type": "integer"
+    },
+    "ref_keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pkey": {
+            "description": "Der Name des Primärschlüsselattributs im übergeordneten Layer.",
+            "type": "string"
+          },
+          "fkey": {
+            "description": "Der Name des Fremdschlüsselattributs im untergeordneten Layer der welches auf das Objekt im übergeordneten Layer zeigt.",
+            "type": "string"
+          }
+        },
+        "required": [ "pkey"]
+      }
+    },
+    "vorschau": {
+      "description": "Ein Ausdruck der festlegt was im Formular angezeigt werden soll. Es ist ein Text, der Variablen enthalten kann, die so bezeichnet sind wie Attribute des untergeordneten Layers.",
+      "type": "string",
+      "example": "Kontrolle: ${datum} ${kontrolleur}"
+    },
+    "vorschau_type": {
+      "description": "Typ wie die Referenz zum Feature im untergeordneten Layer angezeigt werden soll.",
+      "anyOf": [
+        {
+          "const": "text",
+          "desctiption": "Zeigt den angegeben String als Text an. Enthält der Text Variablen, die im untergeordneten Layer enthalten sind, werden diese durch die Werte des verknüpften Datensatzes ersetzt. HTML-Elemente werden escaped.",
+          "draft": true
+        },
+        {
+          "const": "html",
+          "desctiption": "Wie text, nur das html-Element nicht escaped werden. Kann zur Formatierung der Ausgabe verwendet werden."
+        }
+      ],
+      "default": "html"
+    },
+    "window_type": {
+      "description": "Der Typ des Fensters in dem das Ergebnis angezeigt werden soll wenn auf den Link geklickt wird.",
+      "anyOf": [
+        {
+          "const": "no_new_window",
+          "desctiption" : "Anzeige im gleichen Browser-Window bzw. Browser-Tab"
+        },
+        {
+          "const": "embedded",
+          "description" : "Subformular soll embedded angezeigt werden"
+        },
+        {
+          "const" : "list_edit",
+          "description": "nur Listen-Editier-Modus"
+        },
+        {
+          "const" : "ref_edit",
+          "description" : "die Referenzen sind direkt im SubForm editierbar."
+        },
+        {
+          "const" : "reload",
+          "description" : "die komplette Sachdatenanzeige soll neu geladen werden."
+        },
+        {
+          "const" : "no_subform_reload",
+          "description" : "die SubForm-Liste soll nicht neu geladen werden"
+        }
+      ]
+    },
+    "embedded" : {
+      "description": "Ob die Anzeige des angeklickten untergeordneten Datensatzes im aktuellen Formular eingebettet dargestellt wird oder in einem eigenen neu geladenen Fenster.",
+      "type": "boolean",
+      "default": true
+    },
+    "list_edit" : {
+      "description": "Ob die untergeordneten Datensätze in Form einer Liste angezeigt werden sollen.",
+      "type": "boolean",
+      "default": false
+    },
+    "ref_edit" : {
+      "description": "Die Referenzen sind direkt im SubForm editierbar.",
+      "type": "boolean",
+      "default": false
+    },
+    "reload" : {
+      "description": "Die komplette Sachdatenanzeige soll nach Änderungen neu geladen werden.",
+      "type": "boolean",
+      "default": false
+    },
+    "no_subform_reload" : {
+      "description": "Die SubForm-Liste soll nach Änderungen nicht neu geladen werden.",
+      "type": "boolean",
+      "default": false
+    },
+    "show_count" : {
+      "type" : "boolean",
+      "description" : "Die Anzahl der Subform-Datensätze anzeigen",
+      "default" : false
+    },
+    "link_type": {
+      "description": "Der Type des Links zum Feature des untergeordneten Layers.",
+      "anyOf": [
+       {
+          "const": "href",
+          "desctiption": "Zeigt den Wert des Attributes als Link zum referenzierten Feature im untergeordneten Layer an. Es ist nur anwendbar, wenn display_type auf text oder html gesetzt ist."
+        }
+      ],
+      "default": "href"
+    },
+    "num_subfeature_allowed": {
+      "description": "Maximale Anzahl von zugeordneten Datensätzen zum übergeordneten Objekt. Wenn sie erreicht ist, wird trotz Editierrechten kein Neu-Button mehr angezeigt.",
+      "type": "integer"
+    },
+    "page_size": {
+      "description": "Ist die eine Angabe gemacht worden und ist sie größer als 10, bestimmt die size die Anzahl der pro Seite angezeigten Datensätze.",
+      "type": "integer",
+      "draft": true
+    }
+  },
+  "required": [ "ref_layer_id", "ref_keys", "vorschau", "window_type"]
+}

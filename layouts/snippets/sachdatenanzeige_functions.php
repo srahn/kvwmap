@@ -188,7 +188,7 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 			else {
 				field = document.querySelector('#value_' + layer_id + '_' + rule.attribute + '_' + k + ' ' + '.attr_' + layer_id + '_' + rule.attribute);
 				// field = document.getElementById(layer_id + '_' + rule.attribute + '_' + k);
-			if (!field) {
+				if (!field) {
 					field = document.querySelector('#value_' + layer_id + '_' + rule.attribute + '_' + k + ' ' + '.attr_' + layer_id + '_' + rule.attribute);
 					// field = document.getElementById(layer_id + '_' + rule.attribute + '_' + '0_' + k);		// Radiobuttons haben noch einen Zähler zusätzlich
 				}

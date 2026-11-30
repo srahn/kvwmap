@@ -120,6 +120,9 @@ class LayerAttribute extends PgObject {
 		$default_rows = 3;
 		$default_cols = 60;
 		switch ($form_element_type) {
+			case 'SubFormEmbeddedPK' : {
+				$options = $this->get_SubFormEmbeddedPK_options($settings);
+			} break;
 			case 'SubFormFK' : {
 				$options = $this->get_SubFormFK_options($settings);
 			} break;
@@ -157,6 +160,50 @@ class LayerAttribute extends PgObject {
 		return $options;
 	}
 
+	function get_SubFormEmbeddedPK_options($settings) {
+		if (is_array($settings)) {
+			$options = $settings;
+		}
+		else {
+			$semicolon_parts = explode(';', $settings);
+			$comma_parts = explode(',', $semicolon_parts[0]);
+			$options['ref_layer_id'] = $comma_parts[0];
+			for ($k = 1; $k < count($comma_parts); $k++) {
+				$colon_parts = explode(':', $comma_parts[$k]);
+				$keys['fkey'] = $colon_parts[0];		# Verknüpfungsattribut im Ober-Layer
+				$keys['pkey'] = end($colon_parts);	# Verknüpfungsattribut im Unter-Layer
+				$options['ref_keys'][] = $keys;
+			}
+			$further_options = explode(' ', $semicolon_parts[1]);
+			for ($k = 0; $k < count($further_options); $k++) {
+				switch ($further_options[$k]) {
+					case 'no_new_window': {
+						$options['no_new_window'] = true;
+					} break;
+					case 'embedded': {															# Subformular soll embedded angezeigt werden
+						$options['embedded'] = true;
+					} break;
+					case 'list_edit': {															# nur Listen-Editier-Modus
+						$options['list_edit'] = true;
+					} break;
+					case 'ref_edit': {															# die Referenzen sind direkt im SubForm editierbar
+						$options['ref_edit'] = true;
+					} break;
+					case 'reload': {																# die komplette Sachdatenanzeige soll neu geladen werden
+						$options['reload'] = true;
+					} break;
+					case 'no_subform_reload': {											# die SubForm-Liste soll nicht neu geladen werden
+						$options['no_subform_reload'] = true;
+					} break;										
+					case 'show_count': {														# die Anzahl der Subform-Datensätze anzeigen
+						$options['show_count'] = true;
+					} break;										
+				}
+			}
+		}
+		return $options;
+	}
+
 	function get_SubFormFK_options($settings) { // get_options
 		$options = array();
 		if (is_array($settings)) {
@@ -172,7 +219,32 @@ class LayerAttribute extends PgObject {
 				$keys['pkey'] = end($colon_parts);	# Verknüpfungsattribut im Ober-Layer
 				$options['ref_keys'][] = $keys;
 			}
-			$options['window_type'] = $semicolon_parts[1] ?? '';
+			$further_options = explode(' ', $semicolon_parts[1]);
+			for ($k = 0; $k < count($further_options); $k++) {
+				switch ($further_options[$k]) {
+					case 'no_new_window': {
+						$options['no_new_window'] = true;
+					} break;
+					case 'embedded': {															# Subformular soll embedded angezeigt werden
+						$options['embedded'] = true;
+					} break;
+					case 'list_edit': {															# nur Listen-Editier-Modus
+						$options['list_edit'] = true;
+					} break;
+					case 'ref_edit': {															# die Referenzen sind direkt im SubForm editierbar
+						$options['ref_edit'] = true;
+					} break;
+					case 'reload': {																# die komplette Sachdatenanzeige soll neu geladen werden
+						$options['reload'] = true;
+					} break;
+					case 'no_subform_reload': {											# die SubForm-Liste soll nicht neu geladen werden
+						$options['no_subform_reload'] = true;
+					} break;										
+					case 'show_count': {														# die Anzahl der Subform-Datensätze anzeigen
+						$options['show_count'] = true;
+					} break;										
+				}
+			}
 		}
 		return $options;
 	}

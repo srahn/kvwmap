@@ -45,8 +45,11 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 	$select_width = 'width: 235px';
 
 	$doit = false;
-	$anzObj = count_or_0($layer['shape']);
-  if ($anzObj > 0) {
+	$num_subfeature = $this->formvars['max_subfeature'] ?? 10;
+	$anz_obj = count_or_0($layer['shape']);
+	$anz_obj_show = $anz_obj > $num_subfeature ? $num_subfeature : $anz_obj;
+
+  if ($anz_obj_show > 0) {
 		$this->found = 'true';
 		$doit = true;
   }
@@ -59,7 +62,8 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 		if (
 			fk_attributes_editable($attributes, $this->formvars['attributenames']) AND
 			fk_attributes_nullable($attributes, $this->formvars['attributenames']) AND
-			$this->formvars['ref_edit']
+			$this->formvars['ref_edit'] AND
+			$anz_obj < $num_subfeature
 		) {
 			// Wenn der Sub layer editierbar ist und die Attribute in attributenames editierbar, nullable und ref_edit in der Attribut Option gesetzt.
 			$add_link = '<a
@@ -127,11 +131,11 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 		}
 	}
 
-	if($this->formvars['list_edit'] OR $layer['template']=='generic_layer_editor_doc_raster.php'){		# in beiden Fällen erscheint ein SubFormular mit mehreren editierbaren Datensätzen
+	if ($this->formvars['list_edit'] OR $layer['template']=='generic_layer_editor_doc_raster.php'){		# in beiden Fällen erscheint ein SubFormular mit mehreren editierbaren Datensätzen
 		$this->subform_classname = 'subform_'.$layer['layer_id'];
 		if ($layer['template']=='generic_layer_editor_doc_raster.php') { # die Raster-Darstellung kann auch anstatt der SubFormEmbedded-Liste verwendet werden
 			$save_button_display = 'display: none';
-			include(SNIPPETS.$layer['template']);
+			include(SNIPPETS . $layer['template']);
 		}
 		else {
 			if ($this->formvars['list_edit']) {
@@ -160,7 +164,7 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 							<td class="gle-attribute-name">&nbsp;</td>
 						<? } ?>
 					</tr><?
-					for ($k = 0; $k < $anzObj; $k++) {
+					for ($k = 0; $k < $anz_obj_show; $k++) {
 						$definierte_attribute_privileges = $layer['attributes']['privileg'];		// hier sichern und am Ende des Datensatzes wieder herstellen
 						if (is_array($layer['attributes']['privileg'])) {
 							if ($layer['shape'][$k][$layer['attributes']['Editiersperre']] == 't' OR $this->formvars['attribute_privileg'] == '0') {
@@ -216,17 +220,20 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 					var vchangers = document.getElementById(<? echo $table_id; ?>).querySelectorAll('.visibility_changer');
 					[].forEach.call(vchangers, function(vchanger){vchanger.oninput();});
 				</script>		
-				<table><tr><td>		<!-- notwendig wegen der closest table bei check_visibility -->					
-	<?
-					for($l = 0; $l < count_or_0($invisible_attributes[$layer['layer_id']]); $l++){
-						echo $invisible_attributes[$layer['layer_id']][$l]."\n";
-					} ?>
-				</td></tr></table>
-	<?
+				<table>
+					<tr>
+						<td>
+							<!-- notwendig wegen der closest table bei check_visibility --><?
+							for ($l = 0; $l < count_or_0($invisible_attributes[$layer['layer_id']]); $l++){
+								echo $invisible_attributes[$layer['layer_id']][$l]."\n";
+							} ?>
+						</td>
+					</tr>
+				</table><?
 			}
 		} ?>
 		<div style="width: 100%;text-align: center;margin-top: 4px"><?
-			if ($anzObj > 0) {
+			if ($anz_obj_show > 0) {
 				if ($editable AND $this->formvars['list_edit']) { ?>
 					<a tabindex="1" class="buttonlink" href="javascript:reload_subform_list('<? echo $this->formvars['targetobject']; ?>', 0)"><span><? echo $this->strCancel; ?></span></a><?
 				}
@@ -244,17 +251,16 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 				}
 				echo '&subform_link=true\')"><span>' . $strShowAllSeparat . '</span></a>';
 			} ?>
-		</div>
-	<?
-	}		# Ende list-edit oder Rasterlayout, Anfang "normale" Subformliste
+		</div><?
+	} // Ende list-edit oder Rasterlayout, Anfang "normale" Subformliste
 	else { 
-		if ($this->formvars['show_count']) {	?>
-			<div class="subFormShowCount"><? echo $anzObj . (($anzObj == 1)? ' Datensatz' : ' Datensätze'); ?></div>
-<?  }	?>
+		if ($this->formvars['show_count']) { ?>
+			<div class="subFormShowCount"><? echo $anz_obj_show . (($anz_obj_show == 1)? ' Datensatz' : ' Datensätze'); ?></div><?
+		}	?>
 		<table border="0" cellspacing="0" cellpadding="2" width="100%"><?
 			$preview_attributes = explode(' ', $this->formvars['preview_attribute']);
 			$preview_link = '';
-			for ($k = 0; $k < $anzObj; $k++) {
+			for ($k = 0; $k < $anz_obj_show; $k++) {
 				$preview = '';
 				$output = array();
 				$dataset = $layer['shape'][$k]; # der aktuelle Datensatz
@@ -412,7 +418,7 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 			<tr>
 				<td class="gle_neu_link"><?
 					# alle anzeigen
-					if ($anzObj > 1) {
+					if ($anz_obj_show > 1) {
 						# alle in Liste anzeigen
 						if ($this->formvars['embedded'] == 'true') {
 							echo '<a tabindex="1" id="edit_list_'.$this->formvars['targetobject'].'" class="list_edit_button buttonlink" href="javascript:void(0);" onclick="checkForUnsavedChanges(event); reload_subform_list(\''.$this->formvars['targetobject'].'\', 1)"><span>'.$strShowAll.'</span></a>';
@@ -426,8 +432,10 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 							echo '&subform_link=true\')"><span>'.$strShowAll.'</span></a>';
 						}
 					}
-					echo $add_link;
-					echo $neu_link;
+					if ($anz_obj < $num_subfeature) {
+						echo $add_link;
+						echo $neu_link;
+					}
 					?>
 				</td>
 			</tr>
