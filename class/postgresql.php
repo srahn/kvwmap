@@ -80,7 +80,6 @@ class pgdatabase {
 	* @return boolean, True if success or set an error message in $this->err_msg and return false when fail to find the credentials or open the connection
 	*/
   function open($connection_id = 0, $flag = NULL) {
-		$this->debug->write("Open Database connection with connection_id: " . $connection_id, 4);
 		$this->connection_id = $connection_id;
 		$connection_string = $this->get_connection_string();
 		try {
@@ -1936,7 +1935,12 @@ FROM
 		if ($buchungsstelle!='') {
       $sql.=" AND s.gml_id='".$buchungsstelle."'";
     }		
-		if(!$without_temporal_filter) $sql.= $this->build_temporal_filter(array('f', 's', 'g', 'gem'));
+		if (!$without_temporal_filter) {
+			$sql.= $this->build_temporal_filter(array('f', 's', 'g', 'gem'));
+			if ($FlurstKennz == '') {
+				$sql.= $this->build_temporal_filter(array('b'));
+			}
+		}
     $sql.=" ORDER BY g.bezirk,g.buchungsblattnummermitbuchstabenerweiterung,ltrim(s.laufendenummer, '~>a')::integer,f.flurstueckskennzeichen";
 		#echo '<br>getBuchungenFromGrundbuch: ' . $sql;
     $ret=$this->execSQL($sql, 4, 0);

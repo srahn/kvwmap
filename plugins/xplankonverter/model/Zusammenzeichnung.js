@@ -121,7 +121,7 @@ class Zusammenzeichnung {
 
   // MARK: upload_zusammenzeichnung
   upload_zusammenzeichnung = (event) => {
-    //console.log('upload_zusammenzeichnung');
+    console.log(`upload_zusammenzeichnung konvertierung_id: ${this.id}`);
     event.preventDefault();
     const file_obj = event.dataTransfer.files[0];
     if (file_obj != undefined) {
@@ -136,20 +136,23 @@ class Zusammenzeichnung {
       form_data.append('mime_type', 'json');
       form_data.append('upload_file', file_obj);
       form_data.append('digital_mv', $('#digital_mv').is(':checked'));
+      form_data.append('skip_xplanvalidator', $('#skip_xplanvalidator').is(':checked'));
       form_data.append('skip_geometrisch', $('#skip_geometrisch').is(':checked'));
       form_data.append('suppress_ticket_and_notification', $('#suppress_ticket_and_notification').val());
 			form_data.append('suppress_gvbtable_letzteaktualisierung_update', $('#suppress_gvbtable_letzteaktualisierung_update').is(':checked'));
       var xhttp = new XMLHttpRequest();
       xhttp.open("POST", "index.php", true);
       xhttp.onload = (event) => {
-				//console.log(event.target.responseText);
+				// console.log(event.target.responseText);
         if (xhttp.status == 200) {
 					try {
             const response = JSON.parse(event.target.responseText);
             if (!Array.isArray(response.msg)) { response.msg = [response.msg]; }
             if (response.success) {
+              this.ersetzt_konvertierung_id = this.id;
               this.id = response.konvertierung_id;
               $('#konvertierung_id_span').html(`Konvertierung ID: ${this.id}`).show();
+              message([{ type: 'warning', msg: response.msg }]);
               this.nextStep('upload_zusammenzeichnung', 'ok');
             }
             else {
@@ -199,12 +202,13 @@ class Zusammenzeichnung {
   // MARK: import_zusammenzeichnung
   import_zusammenzeichnung = () => {
     this.startStep('import_zusammenzeichnung');
-    // console.log('import_zusammenzeichnung konvertierung_id: ', this.id);
+    console.log('import_zusammenzeichnung konvertierung_id: ', this.id);
     $.ajax({
       url: 'index.php',
       data: {
         go: 'xplankonverter_import_zusammenzeichnung',
         konvertierung_id: this.id,
+        ersetzt_konvertierung_id: this.ersetzt_konvertierung_id,
         planart: this.planart,
         xplan_gml_path: 'uploaded_xplan_gml',
         mime_type: 'json',

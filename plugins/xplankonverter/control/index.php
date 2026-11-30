@@ -119,6 +119,7 @@ if (stripos($GUI->go, 'xplankonverter_') === 0) {
 			$GUI->konvertierung = new Konvertierung($GUI, $GUI->formvars['planart']);
 		}
 		else {
+			$GUI->debug->write('Konvertierung mit id ' . $konvertierung->get_id() . ' gefunden');
 			if ($konvertierung->get('stelle_id') != Rolle::$stelle_ID) {
 				$GUI->add_message('warning', 'Die Konvertierung mit der id ' . $GUI->formvars['konvertierung_id'] . ' gehört nicht zu dieser Stelle!');
 				// some functions can also be run from administration, e.g. updating multiple services or metadata
@@ -126,6 +127,7 @@ if (stripos($GUI->go, 'xplankonverter_') === 0) {
 					stripos($GUI->go, 'xplankonverter_create_geoweb_service') !== 0 && 
 					stripos($GUI->go, 'xplankonverter_create_metadata')  !== 0
 				) {
+					$GUI->debug->write('go: ' . $GUI->go);
 					$GUI->formvars['konvertierung_id'] = '';
 				}
 			}
@@ -310,7 +312,7 @@ if (stripos($GUI->go, 'xplankonverter_') === 0) {
 		}
 
 		if ($update_uploads) {
-			if ($status != 'Konvertierung abgebrochen') {
+			if ($GUI->konvertierung->get_id() AND $status != 'Konvertierung abgebrochen') {
 				$GUI->konvertierung->destroy();
 				// echo $GUI->lb . "Konvertierung mit id: " . $GUI->konvertierung->get_id() . ' und dazugehöriger Plan gelöscht.';
 				$GUI->konvertierung->set('id', '');
@@ -475,7 +477,7 @@ function go_switch_xplankonverter($go) {
 				echo $GUI->lb . "1.2 validate_uploaded_zusammenzeichnung";
 				$result = $GUI->xplankonverter_validate_uploaded_zusammenzeichnungen($upload_file, $result['upload_path']);
 				if (!$result['success']) {
-					send_error('Fehler beim validieren der hochgeladenen Zusammenzeichnung. ' . $result['msg'], 'Planupload abgebrochen');
+					send_error('Fehler beim Validieren der hochgeladenen Zusammenzeichnung. ' . $result['msg'], 'Planupload abgebrochen');
 					exit;
 				}
 				$GUI->konvertierung = $result['konvertierung'];
@@ -962,9 +964,9 @@ function go_switch_xplankonverter($go) {
 			$GUI->output();
 		} break;
 
-		/*
-		* Anwendungsfall, der aus jeder gml_class einen Layer erzeugt.
-		*/
+		/**
+		 * Anwendungsfall, der aus jeder gml_class einen Layer erzeugt.
+		 */
 		/*
 		case 'xplankonverter_xplan_classes' : {
 			# get layerGroupId or create a group if not exists
@@ -2449,16 +2451,17 @@ function go_switch_xplankonverter($go) {
 
 			$result = $GUI->xplankonverter_validate_uploaded_zusammenzeichnungen($upload_file, $result['upload_path']);
 			if (!$result['success']) {
-				$result['msg'] = 'Fehler beim validieren der hochgeladenen Zusammenzeichnung. ' . $result['msg'];
+				$result['msg'] = 'Fehler beim Validieren der hochgeladenen Zusammenzeichnung. ' . $result['msg'];
 				echo json_encode($result);
 				exit;
 			}
+			$GUI->debug->write('Hochgeladene GML-Datei validiert mit result: ' . print_r($result, true), 4);
 
 			$result['konvertierung']->update_plankennzeichnung_and_uploads_table('Plan hochgeladen', 'Plan erfolgreich hochgeladen und validiert.');
 
 			$result = array(
 				'success' => true,
-				'msg' => 'Plandaten erfolgreich hochgeladen und validiert.',
+				'msg' => 'Plandaten erfolgreich hochgeladen und validiert. ' . $result['msg'],
 				'konvertierung_id' => $result['konvertierung']->get_id()
 			);
 
@@ -2499,7 +2502,11 @@ function go_switch_xplankonverter($go) {
 				);
 				break;
 			}
-
+			$GUI->debug->write(
+				  ' get_file_path from: ' . ($GUI->formvars['xplan_gml_path'] == 'reindexed_xplan_gml' ? 'reindexed_xplan_gml' : 'uploaded_xplan_gml')
+				. ' filepath: ' . $GUI->konvertierung->get_file_path($GUI->formvars['xplan_gml_path'] == 'reindexed_xplan_gml' ? 'reindexed_xplan_gml' : 'uploaded_xplan_gml')
+				. ' planfilename: ' . $GUI->konvertierung->get_plan_file_name()
+			);			
 			$GUI->xplankonverter_import_plan($GUI->formvars['xplan_gml_path'] == 'reindexed_xplan_gml' ? 'reindexed_xplan_gml' : 'uploaded_xplan_gml', 'single_import');
 
 			$tmp_gml_id = $GUI->konvertierung->get_gml_id_from_gmlas_tmp('xplan_gmlas_tmp_' . $GUI->user->id, $GUI->plan_class);

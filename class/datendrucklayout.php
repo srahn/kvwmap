@@ -1141,7 +1141,7 @@ class ddl extends drucklayout{
 			}break;			
 			case 'Checkbox' : {
 				$option = $this->attributes['options_struct'][$j];
-				$output = ($value != 'f' ? ($option['print']['true'] != '' ? $option['print']['true'] : 'ja') : ($option['print']['false'] != '' ? $option['print']['false'] : 'nein'));
+				$output = ($value == 't' ? ($option['print']['true'] ?: 'ja') : ($option['print']['false'] ?: 'nein'));
 			} break;
 			case 'Zahl': {
 				$output = (!$preview? tausenderTrenner($value) : $value);
@@ -1242,6 +1242,7 @@ class ddl extends drucklayout{
 		for ($i = 0; $i < count_or_0($result); $i++) {
 			if ($use_variable_layouts AND is_numeric($result[$i][$this->layerset['ddl_attribute']])) {
 				$this->layout = $this->load_layouts(NULL, $result[$i][$this->layerset['ddl_attribute']], NULL, array(0,1))[0];
+				$this->pdf->ezSetMargins($this->layout['margin_top'], $this->layout['margin_bottom'], $this->layout['margin_left'], $this->layout['margin_right']);
 			}
 			$lastpage = end($this->pdf->objects['3']['info']['pages']) + 1;
 			$this->i_on_page++;
@@ -1402,7 +1403,7 @@ class ddl extends drucklayout{
 						$this->pdf->transaction('abort');
 						$i--;
 						$this->i_on_page = -1;
-						#$this->maxy = 0;
+						$this->maxy = 0;
 						if (!$this->initial_yoffset) {
 							# der Offset von oben gesehen, mit dem das erste fortlaufende Element auf der ersten Seite beginnt; wird benutzt,
 							# um die fortlaufenden Elemente ab der 2. Seite oben beginnen zu lassen
