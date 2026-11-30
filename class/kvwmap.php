@@ -5743,14 +5743,61 @@ echo '			</table>
 			} break;
 			case "create_inserts_from_dataset" : {
 				$inserts_file = LOGPATH . 'inserts_from_dataset.sql';
-#				echo $this->administration->create_inserts_from_dataset($this->formvars['schema'], $this->formvars['table'], $this->formvars['where']);
-
+				// echo $this->administration->create_inserts_from_dataset($this->formvars['schema'], $this->formvars['table'], $this->formvars['where']);
 				file_put_contents($inserts_file, $this->administration->create_inserts_from_dataset($this->formvars['schema'], $this->formvars['table'], $this->formvars['where']));
 				header("Content-type:application/pdf");
 				header("Content-Disposition:attachment; filename=" . $this->formvars['schema'] . "-" . $this->formvars['table'] . "-" . $this->formvars['where'] . ".sql");
 				readfile($inserts_file);
-
 				exit;
+			} break;
+			case "search_table_usages" : {
+				if ($this->formvars['search_type'] === 'table') {
+					$schemas = array('mvbio', 'archiv');
+					switch ($this->formvars['search_range']) {
+						case "layer_pfad" : {
+							$response = $this->administration->search_in_layer_pfad($this->formvars['search_term']);
+						} break;
+						case "layer_data" : {
+							$response = $this->administration->search_in_layer_data($this->formvars['search_term']);
+						} break;
+						case "layer_maintable" : {
+							$response = $this->administration->search_in_layer_maintable($this->formvars['search_term']);
+						} break;
+						case "attribute_options" : {
+							$response = $this->administration->search_in_attribute_options($this->formvars['search_term']);
+						} break;
+						case "layer_parameter" : {
+							$response = $this->administration->search_in_layer_parameter($this->formvars['search_term']);
+						} break;
+						case "custom_code" : {
+							$response = $this->administration->search_in_custom_code(
+								$this->formvars['search_term'],
+								WWWROOT . APPLVERSION . CUSTOM_PATH . 'layouts/snippets/'
+							);
+						} break;
+						case "views" : {
+							$response = $this->administration->search_in_views($this->formvars['search_term'], $schemas);
+						} break;
+						case "materialized_views" : {
+							$response = $this->administration->search_in_materialized_views($this->formvars['search_term'], $schemas);
+						} break;
+						case "functions" : {
+							$response = $this->administration->search_in_functions($this->formvars['search_term'], $schemas);
+						} break;
+						default : {
+							$response = array(
+								'success' => false,
+								'msg' => 'Kein Suchrange angegeben!'
+							);
+						}
+					};
+					header('Content-Type: application/json');
+					echo json_encode($response);
+					exit;
+				}
+				else {
+					$this->main = 'search_table_usages.php';
+				}
 			} break;
 			default : {
 				$this->showAdminFunctions();
