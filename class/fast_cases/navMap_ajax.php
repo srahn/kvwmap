@@ -1105,20 +1105,6 @@ class GUI {
     include(LAYOUTPATH.'languages/'.$language.'.php');
   }
 
-	/**
-	 * function uses the following formvars to set the filter for reading layers
-	 * - nurAktiveLayer
-	 * - nurAufgeklappteLayer
-	 * - nurFremdeLayer
-	 * - nurNameLike
-	 * - class_load_level: 2 = für alle Layer die Klassen laden, 1 = nur für aktive Layer laden, 0 = keine Klassen laden
-	 * @param string $loadMapSource von wo die Daten für die map geladen werden sollen Post, File oder DataBase
-	 * @param Array $layerset Array der Layer die geladen werden sollen. (optional) mit folgenden keys (siehe result set von function mapDb->read_Layer):
-	 *		list Layer[] Liste von Layerobjekten
-	 *		anzLayer Integer Anzahl der Layer in list
-	 * @param Boolean $strict_layer_name Optional Parameter. Wenn true wird die Layervariable name immer mit dem Layerattribute Name gesetzt
-	 *  																 unabhängig ob in der Stelle die Verwendung von alias für Layer gesetzt ist.
-	 */
   function loadMap($loadMapSource, $layerset = array(), $strict_layer_name = false, $saved_layer_ids = array()) {
 		$this->group_has_active_layers = array();
     $this->debug->write("<p>Funktion: loadMap('" . $loadMapSource . ")",4);
@@ -1299,12 +1285,15 @@ class GUI {
 				  exit;
 				}
 				else {
+					$min_diff = ($this->user->rolle->epsg_code == 4326 ? 0.0001 : 1);
 					if ($this->user->rolle->oGeorefExt->minx < $this->Stelle->MaxGeorefExt->minx)			$this->user->rolle->oGeorefExt->minx = $this->Stelle->MaxGeorefExt->minx;
 					if ($this->user->rolle->oGeorefExt->miny < $this->Stelle->MaxGeorefExt->miny)			$this->user->rolle->oGeorefExt->miny = $this->Stelle->MaxGeorefExt->miny;
 					if ($this->user->rolle->oGeorefExt->maxx > $this->Stelle->MaxGeorefExt->maxx)			$this->user->rolle->oGeorefExt->maxx = $this->Stelle->MaxGeorefExt->maxx;
 					if ($this->user->rolle->oGeorefExt->maxy > $this->Stelle->MaxGeorefExt->maxy)			$this->user->rolle->oGeorefExt->maxy = $this->Stelle->MaxGeorefExt->maxy;
 					if ($this->user->rolle->oGeorefExt->maxx <= $this->user->rolle->oGeorefExt->minx) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + 1;
 					if ($this->user->rolle->oGeorefExt->maxy <= $this->user->rolle->oGeorefExt->miny) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + 1;
+					if ($this->user->rolle->oGeorefExt->maxx - $this->user->rolle->oGeorefExt->minx < $min_diff) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + $min_diff;
+					if ($this->user->rolle->oGeorefExt->maxy - $this->user->rolle->oGeorefExt->miny < $min_diff) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + $min_diff;
 					if (value_of($this->formvars, 'go') != 'OWS') {
 						$map->setextent($this->user->rolle->oGeorefExt->minx,$this->user->rolle->oGeorefExt->miny,$this->user->rolle->oGeorefExt->maxx,$this->user->rolle->oGeorefExt->maxy);
 					}
@@ -1423,7 +1412,7 @@ class GUI {
 				// echo '<p>Alle Gruppen: ' . print_r($this->groupset, true);
 
 				# Filter für read_Layer
-				$mapDB->nurAktiveLayer = $this->user->rolle->hide_deactivated_layers ?? value_of($this->formvars, 'nurAktiveLayer');
+				$mapDB->nurAktiveLayer = ($this->user->rolle->hide_deactivated_layers OR value_of($this->formvars, 'nurAktiveLayer'));
 				$mapDB->nurAufgeklappteLayer = value_of($this->formvars, 'nurAufgeklappteLayer');
 				$mapDB->nurFremdeLayer = value_of($this->formvars, 'nurFremdeLayer');
 				$mapDB->nurNameLike = value_of($this->formvars, 'nurNameLike');
