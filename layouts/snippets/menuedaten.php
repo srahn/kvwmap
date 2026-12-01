@@ -30,8 +30,14 @@
 	<tr align="center">
 		<td>
 			<h2><?php echo $strTitel; ?></h2>
-			<div id="neuer_datensatz_button">
-				<a class="btn btn-new" href="index.php?go=Menueeditor&csrf_token=<? echo $_SESSION['csrf_token']; ?>"><i titel="Lege einen neuen Menüpunkt an." class="fa fa-plus" style="color: white;"></i>&nbsp;Neues&nbsp;Menue</a>
+			<div style="display: flex; justify-content: flex-end; margin-top: 20px">
+				<div style="margin-right: 50px;">
+					Filter:
+					<input type="text" autocomplete="off" id="layer_search" onkeyup="filterRows(this.value);" value="">
+				</div>
+				<div id="neuer_datensatz_button">
+					<a class="btn btn-new" href="index.php?go=Menueeditor&csrf_token=<? echo $_SESSION['csrf_token']; ?>"><i titel="Lege einen neuen Menüpunkt an." class="fa fa-plus" style="color: white;"></i>&nbsp;Neues&nbsp;Menue</a>
+				</div>
 			</div>
 		</td>
 	</tr>
@@ -50,12 +56,12 @@
 					$font_size = ($this->menuedaten[$i]->get('menueebene') == '1' ? 16 : 12);
 					$font_size_factor = 1.15 / 15;
 					 ?>
-					<tr id="menue_<?php echo $this->menuedaten[$i]->get('id'); ?>">
+					<tr class="listen-tr" id="menue_<?php echo $this->menuedaten[$i]->get('id'); ?>">
 						<td>
-							<a name="menue_<?php echo $this->menuedaten[$i]->get('id'); ?>" style="color: black; font-size: <?php echo $font_size_factor * $font_size; ?>em"><?php echo $this->menuedaten[$i]->get('id'); ?></a>
+							<a class="_id" name="menue_<?php echo $this->menuedaten[$i]->get('id'); ?>" style="color: black; font-size: <?php echo $font_size_factor * $font_size; ?>em"><?php echo $this->menuedaten[$i]->get('id'); ?></a>
 						</td>
 						<td>
-							<span style="font-size: <?php echo $font_size_factor * $font_size; ?>em"><?php echo $this->menuedaten[$i]->get($name_column) ?></span>
+							<span class="_name" style="font-size: <?php echo $font_size_factor * $font_size; ?>em"><?php echo $this->menuedaten[$i]->get($name_column) ?></span>
 						</td>
 						<td>
 							<span style="font-size: <?php echo $font_size_factor * $font_size; ?>em"><?php echo $this->menuedaten[$i]->get('obermenue') ?></span>
