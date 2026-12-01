@@ -1,5 +1,25 @@
 <?
 
+function getMapServerVersion() {
+	if (function_exists('msGetVersionInt')) {
+		$version = msGetVersionInt();
+	} 
+	elseif (function_exists('ms_GetVersionInt')) {
+		$version = ms_GetVersionInt();
+	} 
+	else {
+		return 0;
+	}
+	$major = intdiv($version, 10000);
+	$minor = intdiv($version % 10000, 100);
+	$patch = $version % 100;
+	return (int)($major . $minor . $patch);
+}
+
+if (!defined('MAPSERVERVERSION')) {
+	define('MAPSERVERVERSION', getMapServerVersion());
+}
+
 function sonderzeichen_umwandeln($name) {
 	$name = umlaute_umwandeln($name);
 	$name = str_replace('.', '', $name);
@@ -940,7 +960,7 @@ class db_mapObj{
 			"
 		);
 
-		if ($attributenames != NULL) {
+		if ($attributenames[0] != '') {
 			$einschr = " AND a.name IN ('" . implode("', '", $attributenames) . "')";
 		}
 
@@ -1124,7 +1144,7 @@ class db_mapObj{
 			"
 		);
 
-		if ($attributenames != NULL) {
+		if ($attributenames[0] != '') {
 			$einschr = " AND a.name IN ('" . implode("', '", $attributenames) . "')";
 		}
 
