@@ -22663,7 +22663,7 @@ DO $$
 		$groups = [];
 		for ($i = 0; $i < count($formvars['attributes']); $i++) {
 			$attribute_name = $formvars['attributes'][$i];
-			if ($attribute_name != '') {
+			if (array_key_exists($attribute_name, $attributes['indizes'])) {
 				$alias_rows = ["alias" => "'" . $formvars['alias_' . $attribute_name] . "'"];
 				foreach ($supportedLanguages as $language) {
 					if ($language != 'german') {
@@ -22813,7 +22813,7 @@ DO $$
 			"
 		);
 
-		if ($attributenames != NULL) {
+		if ($attributenames[0] != '') {
 			$einschr = " AND a.name IN ('" . implode("', '", $attributenames) . "')";
 		}
 
@@ -23008,7 +23008,7 @@ DO $$
 			"
 		);
 
-		if ($attributenames != NULL) {
+		if ($attributenames[0] != '') {
 			$einschr = " AND a.name IN ('" . implode("', '", $attributenames) . "')";
 		}
 
