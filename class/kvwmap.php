@@ -5530,7 +5530,7 @@ class GUI {
     $mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
     $layer = $mapDB->get_layersfromgroup($this->formvars['group_id']);
     echo '<select name="alllayer" size="6" multiple style="width:300px">';
-    for($i=0; $i < count($layer["Bezeichnung"]); $i++){
+    for ($i=0; $i < count_or_0($layer["Bezeichnung"]); $i++){
       echo '<option selected title="'.str_replace(' ', '&nbsp;', $layer["Bezeichnung"][$i]).'" value="'.$layer["ID"][$i].'">'.$layer["Bezeichnung"][$i].'</option>';
     }
     echo '</select>';
