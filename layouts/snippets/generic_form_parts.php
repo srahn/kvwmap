@@ -685,8 +685,8 @@
 
 			case 'SubFormEmbeddedPK' : {
 				$subform_request = true;
-				$reloadParams= '&selected_layer_id='.$attributes['subform_layer_id'][$j];
-				for($p = 0; $p < count($attributes['subform_pkeys'][$j]); $p++){
+				$reloadParams = '&selected_layer_id='.$attributes['subform_layer_id'][$j];
+				for ($p = 0; $p < count($attributes['subform_pkeys'][$j]); $p++){
 					if (strpos($attributes['subform_pkeys'][$j][$p], ':')) {
 						$exp = explode(':', $attributes['subform_pkeys'][$j][$p]);
 						$key = $exp[0];			# Verknüpfungsattribut in diesem Layer
@@ -718,6 +718,9 @@
 				}
 				if ($attributes['show_count'][$j] == true) {
 					$reloadParams .= '&show_count=true';
+				}
+				if ($attributes['max_subfeature'][$j] == true) {
+					$reloadParams .= '&max_subfeature=' . $attributes['max_subfeature'][$j];
 				}
 				$reloadParams .= '&targetobject='.$layer_id.'_'.$name.'_'.$k;
 				$reloadParams .= '&fromobject='.$layer_id.'_'.$name.'_'.$k;

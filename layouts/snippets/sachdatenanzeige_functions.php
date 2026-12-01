@@ -132,7 +132,9 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 			contentDiv.style.maxWidth = '100%';
 			contentDiv.style.maxHeight = 'calc(100vh - 198px)';
 			innerContentDiv.style.width = '100%';
-			layer.style.margin = '0px';
+			if (layer) {
+				layer.style.margin = '0px';
+			}
 			menueTable.style.height = '100%';
 			expandCollapsButton.classList.replace("fa-expand", "fa-compress");
 		}
@@ -143,7 +145,9 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 			contentDiv.style.maxWidth = 'calc(100vw - 240px)';
 			contentDiv.style.maxHeight = '<? echo $this->user->rolle->nImageHeight; ?>px';
 			innerContentDiv.style.width = 'fit-content';
-			layer.style.margin = '18px 8px 8px 8px';
+			if (layer) {
+				layer.style.margin = '18px 8px 8px 8px';
+			}
 			menueTable.style.height = '<? echo $menue_height; ?>px';
 			expandCollapsButton.classList.replace("fa-compress", "fa-expand");
 		}
@@ -218,7 +222,7 @@ include_once(LAYOUTPATH.'languages/generic_layer_editor_2_'.rolle::$language.'.p
 			else {
 				// field = document.querySelector('#value_' + layer_id + '_' + rule.attribute + '_' + k + ' ' + '.attr_' + layer_id + '_' + rule.attribute);
 				field = document.getElementById(layer_id + '_' + rule.attribute + '_' + k);
-			if (!field) {
+				if (!field) {
 					// field = document.querySelector('#value_' + layer_id + '_' + rule.attribute + '_' + k + ' ' + '.attr_' + layer_id + '_' + rule.attribute);
 					field = document.getElementById(layer_id + '_' + rule.attribute + '_' + '0_' + k);		// Radiobuttons haben noch einen Zähler zusätzlich
 				}

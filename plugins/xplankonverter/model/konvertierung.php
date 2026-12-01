@@ -845,72 +845,74 @@ class Konvertierung extends PgObject {
 		}
 		$this->gui->xlog->write('ZIP-File closed');
 	}
-	/**
-	 * Anlegen einer Konvertierung
-	 * @param string $anzeige_name, Der Name mit dem die Konvertierung angezeigt werden soll
-	 * @param string $epsg_code, EPSG-Code der Konvertierung
-	 * @param string $epsg_code, EPSG-Code der importierten Daten
-	 * @param string $planart, Die Planart der Konvertierung
-	 * @param string $stelle_id, Die Id der Stelle zu der die Konvertierung gehören soll
-	 * @param string $user_id, Die Id des Nutzers der die Konvertierung angelegt hat.
-	 * @param string $uploaded_xplan_gml_file_name, Der Name der XPlanGml-Datei des Plans die hoch geladen wurde.
-	 * @return int id of new konvertierung if success, else -1
-	 */
-	function create($anzeige_name = '', $epsg_code = '', $input_epsg_code = '', $planart = '', $stelle_id = '', $user_id = '', $uploaded_xplan_gml_file_name = '') {
-		$sql = "
-			INSERT INTO " . $this->schema . "." . $this->tableName . " (
-				bezeichnung,
-				geom_precision,
-				gml_layer_group_id,
-				epsg,
-				input_epsg,
-				output_epsg,
-				planart,
-				uploaded_xplan_gml_file_name,
-				stelle_id,
-				user_id
-			) VALUES (
-				'" . $anzeige_name . "',
-				15,
-				null,
-				'" . $epsg_code . "'::xplankonverter.epsg_codes,
-				'" . $input_epsg_code . "'::xplankonverter.epsg_codes,
-				'" . $epsg_code . "'::xplankonverter.epsg_codes,
-				'" . $planart . "',
-				'" . ($uploaded_xplan_gml_file_name ?: $this->config['plan_file_name']) . "',
-				" . $stelle_id . ",
-				" . $user_id . "
-			)
-			RETURNING " . $this->identifier . "
-		";
-		$this->debug->show('Create new konvertierung with sql: ' . $sql, $this->show);
-		$query = pg_query($this->database->dbConn, $sql);
-		if ($query === false) {
-			return -1;
-		}
-		$row = pg_fetch_assoc($query);
-		$oid = $row[$this->identifier];
-		#echo '<br>oid: ' . $oid;
-		if (empty($oid)) {
-			$this->lastquery = $query;
-		}
-		else {
-			$sql = "
-				SELECT
-					*
-				FROM
-					" . $this->schema . "." . $this->tableName . "
-				WHERE
-					" . $this->identifier . " = " . $oid . "
-			";
-			$this->debug->show('Query created ' . $this->identifier . ' with sql: ' . $sql, Konvertierung::$write_debug);
-			$query = pg_query($this->database->dbConn, $sql);
-			$row = pg_fetch_assoc($query);
-			$this->set($this->identifier, $row[$this->identifier]);
-		}
-		$this->debug->show('Konvertierung created with ' . $this->identifier . ': '. $this->get($this->identifier), Konvertierung::$write_debug);
-		return $this->get($this->identifier);
-	}
+
+	//	Funktion wird durch PgObject->create() ersetzt.
+	//  /**
+	//  * Anlegen einer Konvertierung
+	//  * @param string $anzeige_name, Der Name mit dem die Konvertierung angezeigt werden soll
+	//  * @param string $epsg_code, EPSG-Code der Konvertierung
+	//  * @param string $epsg_code, EPSG-Code der importierten Daten
+	//  * @param string $planart, Die Planart der Konvertierung
+	//  * @param string $stelle_id, Die Id der Stelle zu der die Konvertierung gehören soll
+	//  * @param string $user_id, Die Id des Nutzers der die Konvertierung angelegt hat.
+	//  * @param string $uploaded_xplan_gml_file_name, Der Name der XPlanGml-Datei des Plans die hoch geladen wurde.
+	//  * @return int id of new konvertierung if success, else -1
+	//  */
+	// function create($anzeige_name = '', $epsg_code = '', $input_epsg_code = '', $planart = '', $stelle_id = '', $user_id = '', $uploaded_xplan_gml_file_name = '') {
+	// 	$sql = "
+	// 		INSERT INTO " . $this->schema . "." . $this->tableName . " (
+	// 			bezeichnung,
+	// 			geom_precision,
+	// 			gml_layer_group_id,
+	// 			epsg,
+	// 			input_epsg,
+	// 			output_epsg,
+	// 			planart,
+	// 			uploaded_xplan_gml_file_name,
+	// 			stelle_id,
+	// 			user_id
+	// 		) VALUES (
+	// 			'" . $anzeige_name . "',
+	// 			15,
+	// 			null,
+	// 			'" . $epsg_code . "'::xplankonverter.epsg_codes,
+	// 			'" . $input_epsg_code . "'::xplankonverter.epsg_codes,
+	// 			'" . $epsg_code . "'::xplankonverter.epsg_codes,
+	// 			'" . $planart . "',
+	// 			'" . ($uploaded_xplan_gml_file_name ?: $this->config['plan_file_name']) . "',
+	// 			" . $stelle_id . ",
+	// 			" . $user_id . "
+	// 		)
+	// 		RETURNING " . $this->identifier . "
+	// 	";
+	// 	$this->debug->show('Create new konvertierung with sql: ' . $sql, $this->show);
+	// 	$query = pg_query($this->database->dbConn, $sql);
+	// 	if ($query === false) {
+	// 		return -1;
+	// 	}
+	// 	$row = pg_fetch_assoc($query);
+	// 	$oid = $row[$this->identifier];
+	// 	#echo '<br>oid: ' . $oid;
+	// 	if (empty($oid)) {
+	// 		$this->lastquery = $query;
+	// 	}
+	// 	else {
+	// 		$sql = "
+	// 			SELECT
+	// 				*
+	// 			FROM
+	// 				" . $this->schema . "." . $this->tableName . "
+	// 			WHERE
+	// 				" . $this->identifier . " = " . $oid . "
+	// 		";
+	// 		$this->debug->show('Query created ' . $this->identifier . ' with sql: ' . $sql, Konvertierung::$write_debug);
+	// 		$query = pg_query($this->database->dbConn, $sql);
+	// 		$row = pg_fetch_assoc($query);
+	// 		$this->set($this->identifier, $row[$this->identifier]);
+	// 	}
+	// 	$this->debug->show('Konvertierung created with ' . $this->identifier . ': '. $this->get($this->identifier), Konvertierung::$write_debug);
+	// 	return $this->get($this->identifier);
+	// }
 
 	function create_directories() {
 		$directories = array(
@@ -995,14 +997,14 @@ class Konvertierung extends PgObject {
 	/**
 	 * Removes the directory determined which get_file_path() in which the uploaded and created documents are
 	 * located.
-	 * It only estroys if the id of the konvertierung is contained in the path. 
+	 * It only destroys if the id of the konvertierung is contained in the path. 
 	 */
 	function delete_upload_directory() {
 		$file_path = $this->get_file_path('');
 		if ($file_path AND strpos($file_path, $this->get($this->identifier)) !== false) {
 			$cmd = "rm -R " . $file_path;
+			exec($cmd);
 		}
-		exec($cmd);
 	}
 
 	function get_geoweb_service_last_update() {
@@ -3112,6 +3114,7 @@ class Konvertierung extends PgObject {
 		$parts = explode('__', $gml_file_name);
 		$ags = $parts[1];
 		$result = $this->get_stelle_id_from_ags($ags);
+		$this->gui->debug->write('result get_stelle_id_from_ags: ' . print_r($result, true));
 		if (!$result['success']) {
 			return array(
 				'success' => false,
@@ -3169,8 +3172,9 @@ class Konvertierung extends PgObject {
 	 * @return array
 	 */
 	function validate_externe_referenz_konvention($path, $upload_files) {
+		$upload_files = array_map('basename', $upload_files);
 		$err_msg = array();
-		$msg = "upload_files: " . print_r($upload_files, true);
+		$msg = "upload_files: " . implode($this->gui->lb, $upload_files);
 		$gml_files = array_filter($upload_files, function ($file) {
     	return preg_match('/\.gml$/i', $file);
 		});
@@ -3183,16 +3187,16 @@ class Konvertierung extends PgObject {
       	$file
     	);
 		});
-		$msg .= "<br>externereferenzen: " . print_r($externe_referenzen, true);
+		$msg .= "<br>externereferenzen: " . implode($this->gui->lb, $externe_referenzen);
 		$all_match = true;
 		foreach ($externe_referenzen as $file) {
-			$parts = explode('__', $file);
+			$parts = explode('__', basename($file));
 	    array_pop($parts);
     	$prefix = implode('__', $parts);
 			$msg .= "<br>Vergleiche Prefix: {$prefix} mit GML-Prefix: {$gml_prefix} für Datei: {$file}";
 	    if ($prefix !== $gml_prefix) {
   	    $all_match = false;
-        $err_msg[] = "Abweichender Prefix bei Datei: {$file}\n";
+        $err_msg[] = "Abweichung von Namenskonvention bei Datei: {$file} Vermute falsche Anzahl doppelter Unterstriche!\n";
     	}
 		}
 		if (!$all_match) {
