@@ -1,0 +1,5 @@
+BEGIN;
+
+DELETE FROM kvwmap.config WHERE name = 'MAPSERVERVERSION';
+
+COMMIT;
