@@ -1631,8 +1631,9 @@ function jumpToLayer(searchtext){
 function filterRows(searchtext){
 	var rows = document.querySelectorAll('.listen-tr');
 	[].forEach.call(rows, function (row) {
-		layername = row.querySelector('a').innerHTML;
-		if (searchtext.length == 0 || layername.toLowerCase().search(searchtext.toLowerCase()) != -1) {
+		layername = row.querySelector('._name').innerHTML;
+		id = row.querySelector('._id').innerHTML;
+		if (searchtext.length == 0 || layername.toLowerCase().search(searchtext.toLowerCase()) != -1 || id.search(searchtext) != -1) {
 			row.classList.remove('hidden');
 		}
 		else {

@@ -13,6 +13,13 @@
     <td><h2><?php echo $strTitel; ?></h2></td>
   </tr>	<? 
 	
+	$filterfield = '
+		<div style="float: right; margin-right: 50px;">
+			Filter:
+			<input type="text" autocomplete="off" id="layer_search" onkeyup="filterRows(this.value);" value="">
+		</div>
+	';
+
 	if ($this->formvars['order'] == 'Bezeichnung') { ?>
 		<tr height="50px" valign="bottom">
 			<td><?
@@ -23,8 +30,15 @@
 						$first=strtolower(mb_substr($this->stellendaten['Bezeichnung'][$i],0,1));
 					}
 				} ?>
+			<? echo $filterfield; ?>
 			</td>
 		</tr><?
+	}
+	else {
+		echo '
+			<tr>
+				<td>' . $filterfield . '</td>
+			</tr>';
 	} ?>
 
   <tr>
@@ -85,8 +99,8 @@
 							}
 						} ?>
 						<tr class="listen-tr">
-							<td align="right"><?php echo $this->stellendaten['ID'][$i]; ?></td>
-							<td><?php echo $this->stellendaten['Bezeichnung'][$i]; ?></td>
+							<td align="right" class="_id"><?php echo $this->stellendaten['ID'][$i]; ?></td>
+							<td class="_name"><?php echo $this->stellendaten['Bezeichnung'][$i]; ?></td>
 							<td><?php echo $this->stellendaten['Bezeichnung_parent'][$i]; ?></td>
 							<td><?php echo $this->stellendaten['last_time_id'][$i]; ?></td><?
 							if ($has_shared_stelle) { ?>
