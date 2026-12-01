@@ -840,7 +840,7 @@
 					$datapart .= '<input class="' . $field_class . '" tabindex="1" onchange="' . $onchange . '" id="' . $layer_id . '_' . $name . '_' . $k . '" size="' . $size . '" type="text" name="' . $fieldname . '" value="' . htmlspecialchars($value) . '">';
 				}
 				else {
-					$datapart .= '<input class="' . $field_class . '" onchange="' . $onchange . '" type="hidden" name="' . $fieldname . '" value="' . htmlspecialchars($value) . '">';
+					$datapart .= '<input class="' . $field_class . '" onchange="' . $onchange . '" id="' . $layer_id . '_' . $name . '_' . $k . '" type="hidden" name="' . $fieldname . '" value="' . htmlspecialchars($value) . '">';
 				}
 				if ($value!='') {
 					if (substr($value, 0, 4) == 'http') {
