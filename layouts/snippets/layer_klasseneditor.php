@@ -47,6 +47,21 @@
 		}
 	}
 
+	function collapse_classes() {
+		const collapsed = document.getElementById('classes_collapse').checked;
+		const trs = document.querySelectorAll('.listen-tr');
+    trs.forEach(tr => {
+      tr.classList.toggle('class_collapsed', collapsed);
+    });
+	}
+
+	function expand_classes(tr) {
+    const tbody = tr.parentElement;
+    tbody.querySelectorAll('tr').forEach(row => {
+      row.classList.remove('class_collapsed');
+    });
+	}
+
 	
 </script>
 
@@ -79,6 +94,42 @@
 	.navigation-selected div{
 		color: #111;
 	}
+
+
+	.class_collapsed:first-child input:not([name^="classification"]), .class_collapsed:first-child textarea, .class_collapsed:first-child table, .class_collapsed:first-child i {
+		#display: none;
+	}
+
+	.class_collapsed:not(:first-child) {
+  	#display: none;
+	}
+
+	.listen-tr {
+    transform: scaleY(1);
+    transform-origin: top;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.class_collapsed:not(:first-child) {
+    #transform: scaleY(0);
+    #opacity: 0;
+}
+
+	.listen-tr * {
+		transition: all 0.3s ease;
+	}
+
+	.class_collapsed:not(:first-child) * {
+			transition: all 0.3s ease;
+			padding-top: 0;
+			padding-bottom: 0;
+			line-height: 0;
+			height: 0;
+			border-width: 0;
+	}
+
+
+
 </style>
 
 <table>
@@ -122,33 +173,40 @@
 			</table>
 		</td>
 	</tr>
+	<?	if ($this->classes[0]['classification'] != '') { ?>
+	<tr>
+		<td align="right" valign="bottom" style="height: 30px"><input type="checkbox" id="classes_collapse" onchange="collapse_classes()"><label for="classes_collapse">Klassen zusammenfassen</label></td>
+	</tr>
+	<? } ?>
 	<tr>
 		<td align="center" style="padding-top: 10px;">
-		<table id="layer_klasseneditor" border="0" cellspacing="0" cellpadding="3" style="background-color: #f8f8f9; width: 100%; border:1px solid <?php echo BG_DEFAULT ?>">
-			<tr>
-				<td style="border-bottom:1px solid #C3C7C3"></td>
-				<td style="border-bottom:1px solid #C3C7C3"></td>
-				<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strID; ?></td>
-				<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass; ?></td><?
-				foreach($supportedLanguages as $language){
-					if ($language != 'german') { ?>
-						<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass.' '.$language; ?></td><?
-					}
-				} ?>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strExpression; ?></td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strText; ?></td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strClassification; ?>&nbsp;
-				<span data-tooltip="Für einen Layer lassen sich verschiedene Klassifizierungen erstellen. Klassen mit dem gleichen Eintrag im Klassen-Feld 'Klassifizierung' gehören zu einer Klassifizierung. Welche Klassifizierung in einem Layer verwendet wird, wird über das Layer-Feld 'Klassifizierung' festgelegt."></span>
-				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strLegendGraphic; ?>&nbsp;
-				<span data-tooltip="Wird hier der Name einer Grafikdatei aus dem Ordner custom/graphics angegeben, wird diese Grafik an Stelle der vom MapServer erzeugten Grafik in der Legende angezeigt. Außerdem kann hier die Höhe und Breite der Legendengrafik angegeben werden."></span>
-				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strOrder; ?>&nbsp;
-					<span style="--left: -400px" data-tooltip="Hier kann die Klassifizierungsreihenfolge in der Karte und optional eine abweichende Reihenfolge für die Legende festgelegt werden. Die Klassifizierungsreihenfolge ist die Reihenfolge, in der der Mapserver für ein Objekt überprüft, in welche Klasse es fällt. Es ist keine Zeichenreihenfolge. Um zu bestimmen, in welcher Reihenfolge Objekte in der Karte gezeichnet werden, muss im Data-Feld ein ORDER BY-Ausdruck verwendet werden."></span>
-				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><i style="padding: 6px" class="fa fa-trash" aria-hidden="true"></i></td>
-	<!--			<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">ändern</td>	-->
-			</tr>
+		<table id="layer_klasseneditor" border="0" cellspacing="0" cellpadding="3" style="min-width: 1310px; background-color: #f8f8f9; width: 100%; border:1px solid <?php echo BG_DEFAULT ?>">
+			<tbody>
+				<tr>
+					<td style="border-bottom:1px solid #C3C7C3"></td>
+					<td style="border-bottom:1px solid #C3C7C3"></td>
+					<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strID; ?></td>
+					<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass; ?></td><?
+					foreach($supportedLanguages as $language){
+						if ($language != 'german') { ?>
+							<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass.' '.$language; ?></td><?
+						}
+					} ?>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strExpression; ?></td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strText; ?></td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strClassification; ?>&nbsp;
+					<span data-tooltip="Für einen Layer lassen sich verschiedene Klassifizierungen erstellen. Klassen mit dem gleichen Eintrag im Klassen-Feld 'Klassifizierung' gehören zu einer Klassifizierung. Welche Klassifizierung in einem Layer verwendet wird, wird über das Layer-Feld 'Klassifizierung' festgelegt."></span>
+					</td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strLegendGraphic; ?>&nbsp;
+					<span data-tooltip="Wird hier der Name einer Grafikdatei aus dem Ordner custom/graphics angegeben, wird diese Grafik an Stelle der vom MapServer erzeugten Grafik in der Legende angezeigt. Außerdem kann hier die Höhe und Breite der Legendengrafik angegeben werden."></span>
+					</td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strOrder; ?>&nbsp;
+						<span style="--left: -400px" data-tooltip="Hier kann die Klassifizierungsreihenfolge in der Karte und optional eine abweichende Reihenfolge für die Legende festgelegt werden. Die Klassifizierungsreihenfolge ist die Reihenfolge, in der der Mapserver für ein Objekt überprüft, in welche Klasse es fällt. Es ist keine Zeichenreihenfolge. Um zu bestimmen, in welcher Reihenfolge Objekte in der Karte gezeichnet werden, muss im Data-Feld ein ORDER BY-Ausdruck verwendet werden."></span>
+					</td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><i style="padding: 6px" class="fa fa-trash" aria-hidden="true"></i></td>
+		<!--			<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">ändern</td>	-->
+				</tr>
+				</tbody>
 			<?
 			$last_classification = $this->classes[0]['classification'];
 			for($i = 0; $i < count($this->classes); $i++){
@@ -156,9 +214,10 @@
 					$last_classification = $this->classes[$i]['classification'];
 					if($tr_color == 'gainsboro')$tr_color = '';
 					else $tr_color = 'gainsboro';
+					echo '<tbody>';
 				}
 				echo '
-			<tr style="background-color:'.$tr_color.'">
+			<tr class="listen-tr" style="background-color:'.$tr_color.'" onclick="expand_classes(this);">
 				<td style="border-bottom:1px solid #C3C7C3">
 					<input type="checkbox" name="class_id['.$this->classes[$i]['class_id'].']" value="'.$this->classes[$i]['class_id'].'">
 				</td>
@@ -240,6 +299,11 @@
 					<? } ?>
 				</td>
 			</tr><?php
+
+				if ($this->classes[$i]['classification'] != $this->classes[$i+1]['classification']){
+					echo '</tbody>';
+				}
+
 			}
 			if($this->layerdata['editable']){
 			?>
