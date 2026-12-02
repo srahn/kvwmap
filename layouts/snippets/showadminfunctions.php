@@ -38,15 +38,19 @@ function toggleGroup(group, show){
 					</td>
 				</tr>
 				<tr>
-					<td colspan="2" align="center">
-						<input
-							type="button"
-							onclick="location.href='index.php?go=Administratorfunktionen&func=update_code_and_databases&csrf_token=<? echo $_SESSION['csrf_token']; ?>'"<?
-							if ($num_commits_behind == '' AND !$diverged) { ?>
-								disabled<?
-							} ?>
-							value="<? echo $strUpdate; ?>"
-						></td>
+					<td colspan="2" align="center" style="display: grid; grid-template-columns: 1fr auto 1fr;">
+						<span style="justify-self: start;">aktuelle Version: <? echo file_get_contents(WWWROOT . APPLVERSION . '/version.txt'); ?> <span data-tooltip="Laut Datei version.txt im Quellcode dieser Instanz."></span></span>
+						<span style="grid-column:2">
+							<input
+								type="button"
+								onclick="location.href='index.php?go=Administratorfunktionen&func=update_code_and_databases&csrf_token=<? echo $_SESSION['csrf_token']; ?>'"<?
+								if ($num_commits_behind == '' AND !$diverged) { ?>
+									disabled<?
+								} ?>
+								value="<? echo $strUpdate; ?>"
+							>
+						</span>
+					</td>
 				</tr>
 			</table> 
 		</td>
