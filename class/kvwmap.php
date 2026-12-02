@@ -2287,12 +2287,15 @@ class GUI {
 				  exit;
 				}
 				else {
+					$min_diff = ($this->user->rolle->epsg_code == 4326 ? 0.0001 : 1);
 					if ($this->user->rolle->oGeorefExt->minx < $this->Stelle->MaxGeorefExt->minx)			$this->user->rolle->oGeorefExt->minx = $this->Stelle->MaxGeorefExt->minx;
 					if ($this->user->rolle->oGeorefExt->miny < $this->Stelle->MaxGeorefExt->miny)			$this->user->rolle->oGeorefExt->miny = $this->Stelle->MaxGeorefExt->miny;
 					if ($this->user->rolle->oGeorefExt->maxx > $this->Stelle->MaxGeorefExt->maxx)			$this->user->rolle->oGeorefExt->maxx = $this->Stelle->MaxGeorefExt->maxx;
 					if ($this->user->rolle->oGeorefExt->maxy > $this->Stelle->MaxGeorefExt->maxy)			$this->user->rolle->oGeorefExt->maxy = $this->Stelle->MaxGeorefExt->maxy;
 					if ($this->user->rolle->oGeorefExt->maxx <= $this->user->rolle->oGeorefExt->minx) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + 1;
 					if ($this->user->rolle->oGeorefExt->maxy <= $this->user->rolle->oGeorefExt->miny) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + 1;
+					if ($this->user->rolle->oGeorefExt->maxx - $this->user->rolle->oGeorefExt->minx < $min_diff) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + $min_diff;
+					if ($this->user->rolle->oGeorefExt->maxy - $this->user->rolle->oGeorefExt->miny < $min_diff) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + $min_diff;
 					if (value_of($this->formvars, 'go') != 'OWS') {
 						$map->setextent($this->user->rolle->oGeorefExt->minx,$this->user->rolle->oGeorefExt->miny,$this->user->rolle->oGeorefExt->maxx,$this->user->rolle->oGeorefExt->maxy);
 					}
@@ -5530,7 +5533,7 @@ class GUI {
     $mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
     $layer = $mapDB->get_layersfromgroup($this->formvars['group_id']);
     echo '<select name="alllayer" size="6" multiple style="width:300px">';
-    for($i=0; $i < count($layer["Bezeichnung"]); $i++){
+    for ($i=0; $i < count_or_0($layer["Bezeichnung"]); $i++){
       echo '<option selected title="'.str_replace(' ', '&nbsp;', $layer["Bezeichnung"][$i]).'" value="'.$layer["ID"][$i].'">'.$layer["Bezeichnung"][$i].'</option>';
     }
     echo '</select>';
