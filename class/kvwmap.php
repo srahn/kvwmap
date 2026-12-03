@@ -21706,7 +21706,7 @@ DO $$
 				$druckfreirechtecke = $database->create_insert_dump(
 					'kvwmap.druckfreirechtecke', 
 					'id', 
-					'SELECT id, posx, posy, endposx, endposy, breite, color, offset_attribute_start, offset_attribute_end, type FROM kvwmap.druckfreirechtecke, kvwmap.ddl2freirechtecke WHERE rect_id = id AND ddl_id = '.$ddls['extra'][$j],
+					'SELECT id, posx, posy, endposx, endposy, breite, bgrcolor, offset_attribute_start, offset_attribute_end, type FROM kvwmap.druckfreirechtecke, kvwmap.ddl2freirechtecke WHERE rect_id = id AND ddl_id = '.$ddls['extra'][$j],
 					'RETURNING id INTO vars_last_druckfreirechtecke_id'
 				);
 				for ($k = 0; $k < count_or_0($druckfreirechtecke['insert']); $k++) {
