@@ -263,7 +263,8 @@
 				</tr>
 				</tbody>
 			<?
-			$last_classification = $this->classes[0]['classification'];
+			$last_classification = '';
+			$tr_color = 'gainsboro';
 			for($i = 0; $i < count($this->classes); $i++){
 				if($this->classes[$i]['classification'] != $last_classification){
 					$last_classification = $this->classes[$i]['classification'];

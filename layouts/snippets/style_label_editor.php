@@ -287,14 +287,19 @@ function navigate(params) {
 			  <tr>
 			    <td style="border-bottom:1px solid #C3C7C3;" colspan="4">
 			    	<div id="classes_div"> 
-			      <select style="width:430px" size="4"  name="class_1" onchange="change_class();" <?php if(count($this->allclassdaten ?: []) == 0){ echo 'disabled';}?>>
+			      <select style="width:500px" size="<? echo (count_or_0($this->allclassdaten) < 5)? '4' : min(count_or_0($this->allclassdaten), 10) ?>"  name="class_1" onchange="change_class();" <?php if(count($this->allclassdaten ?: []) == 0){ echo 'disabled';}?>>
 			        <?
-			    		for($i = 0; $i < count($this->allclassdaten ?: []); $i++){
+							$last_classification = '';
+			    		for ($i = 0; $i < count($this->allclassdaten ?: []); $i++){
+								if ($this->allclassdaten[$i]['classification'] != $last_classification) {
+									$last_classification = $this->allclassdaten[$i]['classification'];
+									echo '<optgroup label="' . $last_classification . '">';
+								}
 			    			echo '<option';
 			    			if($this->allclassdaten[$i]['class_id'] == $this->formvars['selected_class_id']){
 			    				echo ' selected';
 			    			}
-			    			echo ' value="'.$this->allclassdaten[$i]['class_id'].'">'.$this->allclassdaten[$i]['name'].'</option>';
+			    			echo ' value="'.$this->allclassdaten[$i]['class_id'].'">' . ($last_classification? '&nbsp;&nbsp;' : '') . $this->allclassdaten[$i]['name'] . '</option>';
 			    		}
 			    		?>
 			      </select>
