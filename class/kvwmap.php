@@ -16154,6 +16154,7 @@ class GUI {
   }
 
 	function layerCommentForm() {
+		$this->user->rolle->hide_deactivated_layers = true;
 		$this->neuLaden();
 		$this->saveMap('');
 		$currenttime=date('Y-m-d H:i:s',time());
