@@ -36,7 +36,7 @@
 				}
 				formated_val = val.replace(/\./g, '');							// Punkte raus
 				formated_val = formated_val.replace(/,/g, '.');			// Komma zu Punkt
-				formated_val = Number(formated_val).toLocaleString('de-DE', {useGrouping: grouping, minimumFractionDigits: minimun_fraction_digits, maximumFractionDigits: maximum_fraction_digits});
+				formated_val = formatNumber(formated_val, grouping, minimun_fraction_digits, maximum_fraction_digits);
 				if (['NaN', '0'].indexOf(formated_val) == -1) {
 					val = formated_val;
 				}
@@ -50,6 +50,34 @@
 			}
 		}
 	}
+
+
+	function formatNumber(value, grouping = true, minimumFractionDigits = 0, maximumFractionDigits = 20) {
+    let str = String(value).trim();
+    // Vorzeichen berücksichtigen
+    let sign = '';
+    if (str.startsWith('-')) {
+        sign = '-';
+        str = str.substring(1);
+    } else if (str.startsWith('+')) {
+        str = str.substring(1);
+    }
+    // Ganzzahl und Nachkommastellen trennen
+    let [integer, decimal = ''] = str.split('.');
+    // Nachkommastellen auf maximale Stellen kürzen
+    decimal = decimal.substring(0, maximumFractionDigits);
+    // Nachkommastellen auf minimale Stellen auffüllen
+    while (decimal.length < minimumFractionDigits) {
+        decimal += '0';
+    }
+    // Tausendertrennzeichen
+    if (grouping) {
+        integer = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    // Ergebnis zusammensetzen
+    return sign + integer + (decimal.length > 0 ? ',' + decimal : '');
+	}
+
 
 	checkDate = function(string) {
 		var split = string.split(".");

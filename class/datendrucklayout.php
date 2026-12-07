@@ -309,6 +309,7 @@ class ddl extends drucklayout{
 		}
 		$remaining_rectangles = array();
     for ($j = 0; $j < count($this->layout['rectangles']); $j++){
+			$this->pdf->setLineStyle($this->layout['rectangles'][$j]['breite'], 'square');
 			$overflow = false;
 			if ($type != 'everypage' AND $this->page_overflow){
 				$this->pdf->reopenObject($this->record_startpage);
@@ -922,9 +923,9 @@ class ddl extends drucklayout{
 		if($this->layout['page_id'][$offset_attribute] != $this->pdf->currentContents){
 			$backto_oldpage = true;															# das Offset-Attribut wurde auf einer anderen Seite beendet -> zu dieser Seite zurückkehren
 		}
-		if($offset_value - $ypos < 40){	# Seitenüberlauf
-			if ($this->debug_output) echo 'Seitenüberlauf in handlePageOverflow wegen $offset_value - $ypos < 40:  ' . $offset_value . ' - ' . $ypos . ' < 40<br>';
-			$offset_value = $this->layout['height'] - ($offset_value - $ypos) + $ypos - $this->layout['margin_top'];	# Offsetwert so anpassen, dass er für die neue Seite passt
+		if($offset_value - $ypos < $this->layout['margin_bottom']){	# Seitenüberlauf
+			if ($this->debug_output) echo 'Seitenüberlauf in handlePageOverflow wegen $offset_value - $ypos < $this->layout[margin_bottom]:  ' . $offset_value . ' - ' . $ypos . ' < ' . $this->layout['margin_bottom'] . '<br>';
+			$offset_value = $this->layout['height'] + ($offset_value - $ypos - $this->layout['margin_bottom']) + $ypos - $this->layout['margin_top'];	# Offsetwert so anpassen, dass er für die neue Seite passt
 			$next_page = $this->getNextPage($this->layout['page_id'][$offset_attribute]);
 			if($next_page != NULL){
 				$this->pdf->reopenObject($next_page);		# die nächste Seite der Seite des Offset-Attributes nehmen
