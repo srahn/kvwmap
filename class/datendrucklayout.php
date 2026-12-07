@@ -309,6 +309,7 @@ class ddl extends drucklayout{
 		}
 		$remaining_rectangles = array();
     for ($j = 0; $j < count($this->layout['rectangles']); $j++){
+			$this->pdf->setLineStyle($this->layout['rectangles'][$j]['breite'], 'square');
 			$overflow = false;
 			if ($type != 'everypage' AND $this->page_overflow){
 				$this->pdf->reopenObject($this->record_startpage);
