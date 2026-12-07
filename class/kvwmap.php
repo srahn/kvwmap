@@ -8621,7 +8621,7 @@ class GUI {
 			$layer->name = sonderzeichen_umwandeln($layer->name);
 			$layer->metadata->set("ows_title", $layer->name);
 			$rect = rectObj($bb[0], $bb[1], $bb[2], $bb[3]);
-			if ($layer->metadata->get('ows_srs') != 'EPSG:' . $this->user->rolle->epsg_code){
+			if ($layer->metadata->get('ows_srs') != '' AND $layer->metadata->get('ows_srs') != 'EPSG:' . $this->user->rolle->epsg_code){
 				$projFROM = new projectionObj("init=epsg:" . $this->user->rolle->epsg_code);
 				$projTO = new projectionObj("init=" . $layer->metadata->get('ows_srs'));
 				$rect->project($projFROM, $projTO);
