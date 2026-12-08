@@ -81,6 +81,10 @@ nav label:active{
 	font-family: SourceSansPro2;
 }
 
+select {
+	max-width: 600px;
+}
+
 </style>
 
 <br>
