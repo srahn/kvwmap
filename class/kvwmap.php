@@ -21159,7 +21159,7 @@ class db_mapObj{
 					# eingebettete SubFormulare mit Primärschlüssel(n)
 					case 'SubFormEmbeddedPK' : {
 						$opt = [];
-						if ($attributes['options_struct'][$i] != null) {
+						if (false and $attributes['options_struct'][$i] != null) {
 							$opt = $attributes['options_struct'][$i];
 							$opt['subform_layer_id'] = $opt['ref_layer_id'];
 							unset($opt['ref_layer_id']);
