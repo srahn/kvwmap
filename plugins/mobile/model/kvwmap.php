@@ -5,7 +5,8 @@
 // mobile_drop_layer_sync
 // mobile_drop_layer_sync_all
 // mobile_get_data_version
-// mobile_get_layers 
+// mobile_get_layers
+// mobile_get_rolle
 // mobile_get_stellen
 // mobile_list_logs
 // mobile_open_logfile
@@ -93,7 +94,7 @@ $GUI->mobile_set_sync_reset_needed = function($log_name) use ($GUI) {
 
 /**
  * This function return all stellen the authenticated user is assigned to
- * where sync enabled layer are in
+ * where sync enabled layer are in.
  */
 $GUI->mobile_get_stellen = function () use ($GUI) {
 	$sql = "
@@ -140,56 +141,156 @@ $GUI->mobile_get_stellen = function () use ($GUI) {
 };
 
 /**
+ * This function returns the configuration of users role in stelle
+ */
+$GUI->mobile_get_rolle = function () use ($GUI) {
+	$prepared_params = array(
+		$GUI->user->id,
+		$GUI->Stelle->id
+	);
+	$sql = "
+		SELECT DISTINCT
+			s.id,
+			s.bezeichnung,
+			s.epsg_code,
+			s.minxmax,
+			s.minymax,
+			s.maxxmax,
+			s.maxymax,
+			s.selectable_layer_params,
+			r.user_id,
+			r.stelle_id
+		FROM
+			kvwmap.rolle r JOIN
+			kvwmap.stelle s ON r.stelle_id = s.ID JOIN
+			kvwmap.used_layer ul ON s.ID = ul.stelle_id JOIN
+			kvwmap.layer l ON ul.layer_id = l.layer_id
+		WHERE
+			r.user_id = $1 AND
+			r.stelle_id = $2 AND
+			l.sync = true
+	";
+	$ret = $GUI->pgdatabase->execSQL($sql, 4, 0, true, $prepared_params);
+	if ($ret[0]) {
+		return array(
+			"success" => false,
+			"err_msg" => "Es konnte keine Rolle abgefragt werden! SQL: " . $GUI->pgdatabase->get_prepared_sql($sql, $prepared_params)
+		);
+	}
+	if (pg_num_rows($ret[1]) === 0) {
+		return array(
+			"success" => false,
+			"err_msg" => "Es konnte keine Rolle mit user_id: " . $GUI->user->id . " und stelle_id " . $GUI->Stelle->id . " gefunden werden!"
+		);
+	}
+	$rs = pg_fetch_assoc($ret[1]);
+	$rolle = $GUI->mobile_reformat_stelle($rs, $GUI->user->rolle->get_layer_params($rs['selectable_layer_params'], $GUI->pgdatabase));
+
+	$result = $GUI->mobile_get_layers();
+	if (!$result['success']) {
+		return $result;
+	}
+	$rolle['layers'] = $result['layers'];
+	$rolle['background_layers'] = $result['background_layers'];
+	sort_array_recursive($rolle);
+	$hash = hash('sha256', serialize($rolle));
+	if (value_of($GUI->formvars, 'hash') == $hash) {
+		return array(
+			'success' => true,
+			'changed' => false
+		);
+	}
+
+	$sql = "
+		SELECT
+			COALESCE(max(version), 0) AS last_delta_version
+		FROM
+			deltas_all
+	";
+	#echo '<br>SQL zur Abfrage der höchsten deltas Version: ' . $sql;
+	$ret = $GUI->pgdatabase->execSQL($sql, 4, 0);
+	if ($ret[0]) {
+		return array(
+			"success" => false,
+			"err_msg" => "Die maximale Deltas-Version konnte nicht abgefragt werden! SQL: " . $sql . ' Meldung: ' . $ret['msg']
+		);
+	}
+	$row = pg_fetch_assoc($ret['query']);
+	$last_delta_version = $row['last_delta_version'];
+
+	return array(
+		'success' => true,
+		'changed' => true,
+		'hash' => $hash,
+		'last_delta_version' => $last_delta_version,
+		'rolle' => $rolle
+	);
+};
+
+/**
  * Frage den Layer mit selected_layer_id und die dazugehörigen Attributdaten ab
  */
 $GUI->mobile_get_layers = function () use ($GUI) {
 	# ToDo get more than only the layer with selected_layer_id
 	$layers = $GUI->Stelle->getLayers('');
 	$mobile_layers = array();
+	$mobile_background_layers = array();
 	foreach ($layers['ID'] as $layer_id) {
 		if ($layer_id != '') {
 			# Abfragen der Layerdefinition
 			$layerset = $GUI->user->rolle->getLayer($layer_id, false, false);
-			if ($layerset and $layerset[0]['connectiontype'] == '6' AND strpos(strtolower($layerset[0]['version']), 'portal') === false) {
-				# Abfragen der Privilegien der Attribute
-				$privileges = $GUI->Stelle->get_attributes_privileges($layer_id);
-
-				# Abfragen der Attribute des Layers mit selected_layer_id
-				$mapDB = new db_mapObj($GUI->Stelle->id, $GUI->user->id);
-				$layerdb = $mapDB->getlayerdatabase(
-					$layer_id,
-					$GUI->Stelle->pgdbhost
-				);
-
-				$attributes = $mapDB->read_layer_attributes(
-					$layer_id,
-					$layerdb,
-					null, // Null statt $privileges['attributenames'], weil in kvmobile immer alle attribute vorhanden sein müssen, nicht nur die die sichtbar sind.
-					false, // $all_languages
-					true, // recursive
-					false, // get_default,
-					true, // replace
-					array('options'), // replace_only
-					array() // attribute_kvps
-				);
-
-				# Zuordnen der Privilegien und Tooltips zu den Attributen
-				for ($j = 0; $j < count($attributes['name']); $j++) {
-					$attributes['privileg'][$j] = $attributes['privileg'][$attributes['name'][$j]] = ($privileges == NULL ? 0 : $privileges[$attributes['name'][$j]]);
-					#$attributes['tooltip'][$j] = $attributes['tooltip'][$attributes['name'][$j]] = ($privileges == NULL ? 0 : $privileges['tooltip_' . $attributes['name'][$j]]);
-				}
-
+			if ($layerset) {
 				include_once(CLASSPATH . 'DataSource.php');
 				$layerset[0]['datasources'] = DataSource::find_by_layer_id($GUI, $layer_id);
+				if (
+					$layerset[0]['connectiontype'] == '6' AND
+					strpos(strtolower($layerset[0]['version']), 'portal') === false
+				) {
+					# Abfragen der Privilegien der Attribute
+					$privileges = $GUI->Stelle->get_attributes_privileges($layer_id);
 
-				$layer = $GUI->mobile_reformat_layer($layerset[0], $attributes);
-				$attributes = $mapDB->add_attribute_values($attributes, $layerdb, array(), true, $GUI->Stelle->ID, true, true);
-				$layer['attributes'] = $GUI->mobile_reformat_attributes($attributes);
-				$layer['tables'] = $GUI->mobile_reformat_tables($layer['schema_name'], $attributes);
+					# Abfragen der Attribute des Layers mit selected_layer_id
+					$mapDB = new db_mapObj($GUI->Stelle->id, $GUI->user->id);
+					$layerdb = $mapDB->getlayerdatabase(
+						$layer_id,
+						$GUI->Stelle->pgdbhost
+					);
 
-				$classes = $mapDB->read_Classes($layer_id, NULL, false, $layerset[0]['classification']);
-				$layer['classes'] = $GUI->mobile_reformat_classes($classes);
-				$mobile_layers[] = $layer;
+					$attributes = $mapDB->read_layer_attributes(
+						$layer_id,
+						$layerdb,
+						null, // Null statt $privileges['attributenames'], weil in kvmobile immer alle attribute vorhanden sein müssen, nicht nur die die sichtbar sind.
+						false, // $all_languages
+						true, // recursive
+						false, // get_default,
+						true, // replace
+						array('options'), // replace_only
+						array() // attribute_kvps
+					);
+
+					# Zuordnen der Privilegien und Tooltips zu den Attributen
+					for ($j = 0; $j < count($attributes['name']); $j++) {
+						$attributes['privileg'][$j] = $attributes['privileg'][$attributes['name'][$j]] = ($privileges == NULL ? 0 : $privileges[$attributes['name'][$j]]);
+						#$attributes['tooltip'][$j] = $attributes['tooltip'][$attributes['name'][$j]] = ($privileges == NULL ? 0 : $privileges['tooltip_' . $attributes['name'][$j]]);
+					}
+
+					$layer = $GUI->mobile_reformat_layer($layerset[0], $attributes);
+					$attributes = $mapDB->add_attribute_values($attributes, $layerdb, array(), true, $GUI->Stelle->ID, true, true);
+					$layer['attributes'] = $GUI->mobile_reformat_attributes($attributes);
+					$layer['tables'] = $GUI->mobile_reformat_tables($layer['schema_name'], $attributes);
+
+					$classes = $mapDB->read_Classes($layer_id, NULL, false, $layerset[0]['classification']);
+					$layer['classes'] = $GUI->mobile_reformat_classes($classes);
+					$mobile_layers[] = $layer;
+				}
+				elseif (
+					in_array($layerset[0]['connectiontype'], array(7, 12, 13)) AND
+					$layerset[0]['selectiontype'] === 'radio'
+				) {
+					// MS_WMS, tile, oder vectortile - Layer
+					$layer = $GUI->mobile_reformat_background_layer($layerset[0], $GUI->Stelle);
+					$mobile_background_layers[] = $layer;
+				}
 			}
 		}
 	}
@@ -215,6 +316,7 @@ $GUI->mobile_get_layers = function () use ($GUI) {
 		$result = array(
 			"success" => true,
 			"layers" => $mobile_layers,
+			"background_layers" => $mobile_background_layers,
 			"last_delta_version" => $last_delta_version
 		);
 	} else {
@@ -627,6 +729,90 @@ $GUI->mobile_reformat_layer = function ($layerset, $attributes) use ($GUI) {
 	);
 	# ToDo use $mapDB->getDocument_Path(...) to get the calculated document_path
 	return $layer;
+};
+
+/**
+ * Erzeugt die Backgroundlayer configuration
+ */
+$GUI->mobile_reformat_background_layer = function($layerset, $stelle) use ($GUI) {
+	$layer_types = array(
+		"7" => "wms",
+		"12" => "tile",
+		"13" => "vectortile"
+	);
+	$background_layer = array(
+		'layer_id' => $layerset['layer_id'],
+		'label' => $layerset['alias'] ?: $layerset['name'],
+		'online' => true,
+		'type' => $layer_types[$layerset['connectiontype']],
+		'url' => $layerset['connection'],
+		'params' => array(
+			'layers' => $layerset['wms_name'],
+			'format' => $layerset['wms_format'],
+			'transparency' => $layerset['transparency']
+		)
+	);
+
+	if (strpos($layer_types[$layerset['connectiontype']], 'tile') !== false) {
+		function scale_to_google_zoom($scale, $breite, $tile_size = 256, $dpi = 96.0) {
+			$earth_radius = 6371000.0;
+			if ($scale <= 0) {
+				return null;
+			}
+			if ($breite < 0) {
+				return null;
+			}
+			$breite = $hochwert / $earth_radius;
+			if ($breite > 85.05112878) {
+				return null;
+			}
+			$earth_circumference = 2.0 * M_PI * $earth_radius;
+			// Meter pro Pixel bei Zoom 0 am Äquator
+			$meters_per_pixel_at_zoom_0 = $earth_circumference / $tile_size;
+			// Meter pro Pixel für den gewünschten Maßstab
+			$required_meters_per_pixel = $scale * 0.0254 / $dpi;
+			// Web-Mercator-Auflösung an der berechneten Breite
+			$meters_per_pixel = $meters_per_pixel_at_zoom_0 * cos($breite);
+			$zoom = log($meters_per_pixel / $required_meters_per_pixel, 2);
+			return max(0, (int) round($zoom));
+		}
+
+		$stellendaten = $stelle->getstellendaten();
+		$stellenextent = $stelle->MaxGeorefExt;
+		$projFROM = new projectionObj("init=epsg:" . $layerset['epsg_code']);
+		$projTO = new projectionObj("init=epsg:4326");
+		$stellenextent->project($projFROM, $projTO);
+		$mittlere_breite = round(($stellenextent->maxy - $stellenextent->miny) / 2, 5);
+		if ($layer_types[$layerset['connectiontype']] === 'vectortile') {
+			$background_layer['url'] = $layerset['vector_tile_url'];
+			$background_layer['style'] = json_decode($layerset['data'], true);
+			$background_layer['interactiv'] = false;
+			$background_layer['params'] = array(
+				'minZoom' => (scale_to_google_zoom($layerset['maxscale'], $mittlere_breite) ?: 8),
+				'maxNativeZoom' => (scale_to_google_zoom($layerset['minscale'], $mittlere_breite) ?: 18),
+				'west' => round($stellenextent->minx, 5),
+				'south' => round($stellenextent->miny, 5),
+				'east' => round($stellenextent->maxx, 5),
+				'north' => round($stellenextent->maxy, 5),
+				'bounds' => array(
+					array(round($stellenextent->miny, 5), round($stellenextent->minx, 5)),
+					array(round($stellenextent->maxy, 5), round($stellenextent->maxx, 5))
+				),
+				'rendererFactory' => 'L.canvas.tile',
+				// "rendererFactory" => 'L.canvas',
+				'getFeatureId' => 'function (f) { return f.properties.osm_id; }'
+			);
+		}
+		$background_layer['online'] = ($layerset['connection'] != '');
+		$background_layer['params']['maxZoom'] = (scale_to_google_zoom($layerset['minscale'], $mittlere_breite) ?: 18);
+	}
+	$background_layer['params']['attribution'] = implode(', ', array_map(
+		function($datasource) {
+			return $datasource->get('name');
+		},
+		$layerset['datasources']
+	));
+	return $background_layer;
 };
 
 $GUI->mobile_reformat_attributes = function ($attr) use ($GUI) {

@@ -1342,6 +1342,15 @@ function umlaute_html($string){
 	return $string;
 }
 
+function sort_array_recursive(array &$array): void {
+	ksort($array);
+	foreach ($array as &$value) {
+		if (is_array($value)) {
+			sort_array_recursive($value);
+		}
+	}
+}
+
 /**
 * Diese Funktion sortiert das Array $array unter Berücksichtigung von Umlauten.
 * Zusätzlich läßt sich ein zweites Array $second_array übergeben, welches genauso viele

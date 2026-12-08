@@ -602,6 +602,8 @@ from
 									<option <? if($this->formvars['connectiontype'] == 9){echo 'selected ';} ?>value="9">MS_WFS</option>
 									<option <? if($this->formvars['connectiontype'] == 10){echo 'selected ';} ?>value="10">MS_GRATICULE</option>
 									<option <? if($this->formvars['connectiontype'] == 11){echo 'selected ';} ?>value="11">MS_MYGIS</option>
+									<option <? if($this->formvars['connectiontype'] == 12){echo 'selected ';} ?>value="12">tile</option>
+									<option <? if($this->formvars['connectiontype'] == 13){echo 'selected ';} ?>value="13">vectortile</option>
 								</select>
 						</td>
 					</tr>
@@ -1167,7 +1169,7 @@ from
 									<!-- selectierte Werte //-->
 									<ul id="chosen-choices"><?
 										foreach ($this->layerdata['datasources'] AS $datasource) { ?>
-											<li class="chosen-item"><span><? echo $datasource->get('name') ?? $datasource->get('beschreibung'); ?></span>
+											<li class="chosen-item"><span><? echo $datasource->get('name') ?? $datasource->get('beschreibung'); ?> (<? echo $datasource->get('id'); ?>)</span>
 											<a datasource_id="<? echo $datasource->get('id'); ?>" class="chosen-item-close" data-option-array-index="5" onclick="unselectItem(this)"><i class="fa fa-times" style="color: gray; float: right; margin-right: -16px; margin-top: -1px;"></i></a></li><?
 										} ?>
 									</ul>
@@ -1189,7 +1191,7 @@ from
 										}
 									);
 									foreach ($selectable_datasources AS $datasource) { ?>
-										<li datasource_id="<? echo $datasource->get('id'); ?>" class="selectable-item" data-option-array-index="0"><? echo $datasource->get('name') ?? $datasource->get('beschreibung'); ?>(<? echo $datasource->get('id'); ?>)</li><?
+										<li datasource_id="<? echo $datasource->get('id'); ?>" class="selectable-item" data-option-array-index="0"><? echo $datasource->get('name') ?? $datasource->get('beschreibung'); ?> (<? echo $datasource->get('id'); ?>)</li><?
 									} ?>
 								</ul>
 							</div>
