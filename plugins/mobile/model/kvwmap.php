@@ -848,6 +848,19 @@ $GUI->mobile_reformat_attributes = function ($attr) use ($GUI) {
 		// Solange es noch kvmobile Versionen <= 1.20.10 genutzt werden, muss der workaround gemacht werden, dass die vcheck attribute aus der ersten visibility_rules extrahiert werden. Wenn das erledigt ist, kann die nächste Zeile und die drei vcheck Attriubte unten im attributes Array aus dem Code raus.
 		$vcheck = ($attr['visibility_rules'][$key] ? json_decode($attr['visibility_rules'][$key], true) : null);
 
+		$group = '';
+		if (array_key_exists($key, $attr['group_id'])) {
+			$group = $attr['groups'][$attr['group_id'][$key]]['name'];
+			$group_options = $attr['groups'][$attr['group_id'][$key]]['options'];
+			if (
+				$group_options AND
+				array_key_exists('collapsed', $group_options) AND
+				$group_options['collapsed'] == 1
+			) {
+				$group .= ';collapsed';
+			}
+		}
+
 		$attributes[$key] = array(
 			"index" => $attr['indizes'][$value],
 			"name" => $value,
@@ -855,7 +868,8 @@ $GUI->mobile_reformat_attributes = function ($attr) use ($GUI) {
 			"table_name" => $attr['table_name'][$key],
 			"schema_name" => $attr['schema'][$key],
 			"alias" => $attr['alias'][$key],
-			"group" => $attr['groups'][$attr['group_id'][$key]]['name'],
+			"group_options" => $group_options,
+			"group" => $group,
 			"tooltip" => $attr['tooltip'][$key],
 			"type" => $attr['type'][$key],
 			"nullable" => $attr['nullable'][$key],

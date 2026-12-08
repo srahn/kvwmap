@@ -7,6 +7,12 @@ fi
 #############
 # functions
 
+get_xml_value() {
+	local file="$1"
+	local element="$2"
+	sed -n "s:.*<$element>\(.*\)</$element>.*:\1:p" "$file" | head -n 1
+}
+
 extract_zip_files() {
 	if [ ! "$(ls -A ${IMPORT_PATH})" ] ; then
 		if [ "$(ls -A $DATA_PATH)" ] ; then
@@ -67,6 +73,14 @@ convert_nas_files() {
 			SQL_FILE="${NAS_DIR}/${NAS_BASENAME}.sql"
 			SQL_FILE_C=${SQL_FILE//${WWW_PATH}/${WWW_PATH_C}}
 			GFS_FILE="${NAS_DIR}/${NAS_BASENAME}.gfs"
+
+			DATUM=$(get_xml_value "$NAS_FILE" "datum")
+			PORTION=$(get_xml_value "$NAS_FILE" "laufendeNummerVonGesamtzahl")
+			GESAMT=$(get_xml_value "$NAS_FILE" "gesamtzahl")
+			ABGABEART=$(get_xml_value "$NAS_FILE" "letzteAbgabeArt")
+			PROFIL=$(get_xml_value "$NAS_FILE" "profilkennung")
+			BEGINN=$(get_xml_value "$NAS_FILE" "abgabeintervallBeginn")
+			ENDE=$(get_xml_value "$NAS_FILE" "abgabeintervallEnde")
 			
 			if [ "${CONTAINER_RUN}" = "true" ] ; then
 				check_dublicate=`PGPASSWORD=$POSTGRES_PASSWORD psql -q -t -h $POSTGRES_HOST -U $POSTGRES_USER -c "SELECT count(*) FROM ${POSTGRES_SCHEMA}.import WHERE datei = '${NAS_FILENAME}' AND status='eingelesen';" $POSTGRES_DBNAME 2>> ${LOG_PATH}/${ERROR_FILE}`
@@ -112,7 +126,27 @@ convert_nas_files() {
 				sed -i -e "s/BEGIN;//g" -e "s/END;//g" -e "s/COMMIT;//g" ${SQL_FILE}
 				sed -i -e "s/\"\"/\"objektkoordinaten\"/g" ${SQL_FILE}		# OGR Bug-Workaround
 				cat ${SQL_FILE} >> ${IMPORT_PATH}/import_transaction.sql
-				echo "INSERT INTO ${POSTGRES_SCHEMA}.import (datei, status) VALUES ('${NAS_FILENAME}', 'eingelesen');" >> ${IMPORT_PATH}/import_transaction.sql
+				echo "INSERT INTO ${POSTGRES_SCHEMA}.import (
+								datei,
+								status,
+								portion_datum,
+								portion_nummer,
+								portion_gesamtzahl,
+								letzte_abgabeart,
+								profilkennung,
+								abgabeintervall_beginn,
+								abgabeintervall_ende
+						) VALUES (
+								'${NAS_FILENAME}',
+								'eingelesen',
+								NULLIF('${DATUM}', '')::timestamp,
+								NULLIF('${PORTION}', '')::integer,
+								NULLIF('${GESAMT}', '')::integer,
+								NULLIF('${ABGABEART}', '')::integer,
+								NULLIF('${PROFIL}', ''),
+								NULLIF('${BEGINN}', '')::timestamp,
+								NULLIF('${ENDE}', '')::timestamp
+						);" >> "${IMPORT_PATH}/import_transaction.sql"
 				rm ${NAS_FILE}
 				rm ${SQL_FILE}
 				rm -f ${GFS_FILE}

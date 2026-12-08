@@ -8,6 +8,19 @@
 
 Text_rollenlayer_legend=["<? echo $strHelp; ?>:","<? echo $strRollenlayerLegend ?>"];
 
+
+// ---- Workaround weil der Kartendruck noch nicht über Ajax läuft ---
+neuLaden = function() {
+	// neuLaden überschreiben
+	ahah("index.php?go=save_legend_role_parameters", formdata, [], [], null, true, neu_laden);
+}
+
+neu_laden = function() {
+	document.GUI.submit();
+}
+// ---- Workaround weil der Kartendruck noch nicht über Ajax läuft ---
+
+
 function setprintextent(wert){
 	document.GUI.printextent.value = wert;
 }
@@ -323,7 +336,7 @@ function rotate_print_extent(angle){
 											<div class="button layer" style="width: 26px; height: 26px" title="<? echo $strDeactivateAllLayer; ?>"></div>
 										</div>
 									</a>
-									<input type="button" name="neuladen_button" onclick="neuLaden();" value="<?php echo $strLoadNew; ?>" tabindex="1" style="height: 27px; vertical-align: top; margin-left: 30px">
+									<input type="button" name="neuladen_button" onclick="neuLaden();" value="<?php echo $strLoadNew; ?>" tabindex="1" style="height: 27px; vertical-align: top; margin-left: 5px">
 								</div>
 								<div id="scrolldiv" style="height:<?php echo $legendheight; ?>; overflow:auto; scrollbar-base-color:<?php echo BG_DEFAULT ?>">
 									<input type="hidden" name="nurFremdeLayer" value="<? echo $this->formvars['nurFremdeLayer']; ?>">

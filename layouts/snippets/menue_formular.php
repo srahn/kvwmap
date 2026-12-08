@@ -58,6 +58,7 @@
 						if ($this->menue->get('id') != '') { ?>
 							<input value="<? echo $this->strChange; ?>" title="<? echo $this->strChangeTitle; ?>" type="button" name="dummy" onclick="submitWithValue('GUI','go_plus','Ändern')">&nbsp;
 							<input value="<? echo $this->strReset; ?>" title="<? echo $this->strResetTitle; ?>." type="reset" name="reset1">&nbsp;
+							<input value="<? echo $this->strDelete; ?>" title="<? echo $this->strDeleteTitle; ?>." type="button" name="delete" onclick="if (confirm('Menüpunkt wirklich löschen?')) {document.GUI.order.value = '';submitWithValue('GUI','go_plus','Löschen')}">&nbsp;
 							<input value="<? echo $strCreateAsNewMenue; ?>" title="Als neuen Menüpunkt eintragen" type="button" onclick="submitWithValue('GUI','go_plus','Als neuen Menüpunkt Eintragen')">
 							<input type="hidden" name="selected_menue_id" value="<?php echo  $this->menue->get('id'); ?>"><?php
 						}

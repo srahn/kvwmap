@@ -38,15 +38,19 @@ function toggleGroup(group, show){
 					</td>
 				</tr>
 				<tr>
-					<td colspan="2" align="center">
-						<input
-							type="button"
-							onclick="location.href='index.php?go=Administratorfunktionen&func=update_code_and_databases&csrf_token=<? echo $_SESSION['csrf_token']; ?>'"<?
-							if ($num_commits_behind == '' AND !$diverged) { ?>
-								disabled<?
-							} ?>
-							value="<? echo $strUpdate; ?>"
-						></td>
+					<td colspan="2" align="center" style="display: grid; grid-template-columns: 1fr auto 1fr;">
+						<span style="justify-self: start;">aktuelle Version: <? echo file_get_contents(WWWROOT . APPLVERSION . '/version.txt'); ?> <span data-tooltip="Laut Datei version.txt im Quellcode dieser Instanz."></span></span>
+						<span style="grid-column:2">
+							<input
+								type="button"
+								onclick="location.href='index.php?go=Administratorfunktionen&func=update_code_and_databases&csrf_token=<? echo $_SESSION['csrf_token']; ?>'"<?
+								if ($num_commits_behind == '' AND !$diverged) { ?>
+									disabled<?
+								} ?>
+								value="<? echo $strUpdate; ?>"
+							>
+						</span>
+					</td>
 				</tr>
 			</table> 
 		</td>
@@ -198,6 +202,9 @@ function toggleGroup(group, show){
 					<td align="center"><span class="fett"><a href="index.php?go=Administratorfunktionen&func=save_all_layer_attributes&csrf_token=<? echo $_SESSION['csrf_token']; ?>"><? echo $strSaveAllLayerAttributes; ?></a></span></td>
 				</tr>
 				<tr style="border:1px solid #C3C7C3;">
+					<td align="center"><span class="fett"><a href="index.php?go=Administratorfunktionen&func=leere_Filter_neu_schreiben&csrf_token=<? echo $_SESSION['csrf_token']; ?>"><? echo $strWriteEmptyFilters; ?></a></span></td>
+				</tr>
+				<tr style="border:1px solid #C3C7C3;">
 					<td align="center">
 						<span class="fett create_inserts_from_dataset" onclick="$('.create_inserts_from_dataset').toggle();"><a href="#"><? echo  $strCreateInsertsFromDataset; ?></a></span>
 						<style>
@@ -237,7 +244,7 @@ function toggleGroup(group, show){
 				</tr>
 				<tr style="border:1px solid #C3C7C3;">
 					<td align="center">
-						<span class="fett" onclick="$('#show_constants').toggle();"><a href="#">Zeige Konstanten an</a></span>
+						<span class="fett" onclick="$('#show_constants').toggle();"><a href="#"><? echo $strShowConstants; ?></a></span>
 						<style>
 							.constant-name {
 								width: 40%;
@@ -266,6 +273,9 @@ function toggleGroup(group, show){
 							} ?>
 						</div>
 					</td>
+				</tr>
+				<tr style="border:1px solid #C3C7C3;">
+					<td align="center"><span class="fett"><a href="index.php?go=Administratorfunktionen&func=search_table_usages&csrf_token=<? echo $_SESSION['csrf_token']; ?>"><? echo $strSearchTableUsages; ?></a></span></td>
 				</tr><?php
 				if ($this->plugin_loaded('mobile')) { ?>
 					<tr style="border:1px solid #C3C7C3;">

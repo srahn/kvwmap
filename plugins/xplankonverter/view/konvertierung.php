@@ -120,7 +120,7 @@
 			);
 
 			function show_upload_zusammenzeichnung(msg) {
-				<?
+				console.log('XPLANKONVERTER_CREATE_SERVICE: <? echo XPLANKONVERTER_CREATE_SERVICE; ?>'); <?
 				if (XPLANKONVERTER_CREATE_SERVICE) { ?>
 					$('#sperr_div').show();
 					message(
@@ -330,42 +330,51 @@
 				ondragleave="$(this).removeClass('dragover')"
 			>
 				<span id="upload_zusammenzeichnung_msg"></span>
-			</div><p><?
-			if ($this->user->id == 3 || $this->user->id == 2 || $this->user->id == 41 || $this->user->id == 56) { ?>
-				<input id="suppress_ticket_and_notification" type="checkbox" name="suppress_ticket_and_notification" value="1" <? echo ($this->user->id == 41 ? ' checked' : ''); ?>> im Fehlerfall kein Ticket anlegen und keine Benachrichtigung senden<p><?
-			}
-			/* User-IDs = Krätschmer,Korduan, arlweserems,arlleinewser,arllueneburg,arlbraunschweig*/
-			if ($this->user->id == 3 || $this->user->id == 2  || $this->user->id == 6  || $this->user->id == 7  || $this->user->id == 8  || $this->user->id == 9) { ?>
-				<input id="suppress_gvbtable_letzteaktualisierung_update" type="checkbox" name="suppress_gvbtable_letzteaktualisierung_update" value="1"> Beim Upload soll der Wert "Letzte Aktualisierung" nicht überschrieben werden<p><?
-			}
-
-			if ($konvertierung->get('planart') == 'RP-Plan') { ?>
-				Geometrie der Fachdaten vereinfachen: <?
-				echo FormObject::createSelectField(
-					'simplify_fachdaten_geom',
-					array(
-						array( 'value' => '0.02', 'output' => '2 cm'),
-						array( 'value' => '0.10', 'output' => '10 cm'),
-						array( 'value' => '0.20', 'output' => '20 cm'),
-						array( 'value' => '0.50', 'output' => '50 cm'),
-						array( 'value' => '1.00', 'output' => '1 m'),
-						array( 'value' => '2.00', 'output' => '2 m')
-					),
-					($konvertierung->get('planart') == 'RP-Plan' ? '1.00' : '0.02'),
-					$size = 1
-				); ?> <span data-tooltip="Wenn ein Wert zwischen 2cm und 2m ausgewählt wird, wird die PostGIS-Funktion ST_SimplifyPreserveTopology mit der ausgewählten Toleranz auf alle Polygone und Linien der Fachdatengeometrien angewendet. Wird „-- Bitte Wählen --“ ausgewählt findet keine Vereinfachung statt. Der Default-Wert für Regionale Raumordnungsprogramme ist auf 1 m eingestellt." style="--left: -400px"><?
-			} ?>
-
-			<p style="margin-bottom: 8px;"><input id="skip_geometrisch" type="checkbox" name="skip_geometrisch" value="1"/>&nbsp;Die Geometrische Prüfung beim XPlanValidator überspringen</p>
-
-			<p style="margin-bottom: 8px;"><input id="digital_mv" type="checkbox" name="digital_mv" value="1" onchange="toggle_digital_mv_bedingungen(this);"/>&nbsp;Es handelt sich um einen Plan aus dem Digitalisierungsprojekt-MV</p>
-
-			<p style="margin-bottom: 8px;">Die hoch zu ladenden Daten müssen folgende Eigenschaften aufweisen:</p>
+			</div><p>
 			<div style="
 				text-align: left;
 				margin-left: 129px;
 				width: 75%;
-			">
+			"><?
+				if ($this->user->id == 3 || $this->user->id == 2 || $this->user->id == 41 || $this->user->id == 56) { ?>
+					<input id="suppress_ticket_and_notification" type="checkbox" name="suppress_ticket_and_notification" value="1" <? echo ($this->user->id == 41 ? ' checked' : ''); ?>> im Fehlerfall kein Ticket anlegen und keine Benachrichtigung senden<p><?
+				}
+				/* User-IDs = Krätschmer,Korduan, arlweserems,arlleinewser,arllueneburg,arlbraunschweig*/
+				if ($this->user->id == 3 || $this->user->id == 2  || $this->user->id == 6  || $this->user->id == 7  || $this->user->id == 8  || $this->user->id == 9) { ?>
+					<input id="suppress_gvbtable_letzteaktualisierung_update" type="checkbox" name="suppress_gvbtable_letzteaktualisierung_update" value="1"> Beim Upload soll der Wert "Letzte Aktualisierung" nicht überschrieben werden<p><?
+				}
+
+				if ($konvertierung->get('planart') == 'RP-Plan') { ?>
+					Geometrie der Fachdaten vereinfachen: <?
+					echo FormObject::createSelectField(
+						'simplify_fachdaten_geom',
+						array(
+							array( 'value' => '0.02', 'output' => '2 cm'),
+							array( 'value' => '0.10', 'output' => '10 cm'),
+							array( 'value' => '0.20', 'output' => '20 cm'),
+							array( 'value' => '0.50', 'output' => '50 cm'),
+							array( 'value' => '1.00', 'output' => '1 m'),
+							array( 'value' => '2.00', 'output' => '2 m')
+						),
+						($konvertierung->get('planart') == 'RP-Plan' ? '1.00' : '0.02'),
+						$size = 1
+					); ?> <span data-tooltip="Wenn ein Wert zwischen 2cm und 2m ausgewählt wird, wird die PostGIS-Funktion ST_SimplifyPreserveTopology mit der ausgewählten Toleranz auf alle Polygone und Linien der Fachdatengeometrien angewendet. Wird „-- Bitte Wählen --“ ausgewählt findet keine Vereinfachung statt. Der Default-Wert für Regionale Raumordnungsprogramme ist auf 1 m eingestellt." style="--left: -400px"><?
+				} ?>
+
+				<p style="margin-bottom: 8px;">
+					<input id="skip_xplanvalidator" type="checkbox" name="skip_xplanvalidator" value="true"/>Die Validierung beim XPlanValidator überspringen
+				</p>
+
+				<p style="margin-bottom: 8px;">
+					<input id="skip_geometrisch" type="checkbox" name="skip_geometrisch" value="true"/>Die Geometrische Prüfung beim XPlanValidator überspringen
+				</p>
+
+				<p style="margin-bottom: 8px;">
+					<input id="digital_mv" type="checkbox" name="digital_mv" value="true" onchange="toggle_digital_mv_bedingungen(this);"/>Es handelt sich um einen Plan aus dem Digitalisierungsprojekt-MV
+				</p>
+
+				<p style="margin-bottom: 8px;">Die hoch zu ladenden Daten müssen folgende Eigenschaften aufweisen:</p>
+
 				<ul style="
 					color: black;
 					margin: 0px;
@@ -537,15 +546,7 @@
 								&nbsp;
 							</td>
 							<td>
-								<a href="index.php?go=Layer-Suche_Suchen&selected_layer_id=2&value_konvertierung_id=<? echo $konvertierung->get_id(); ?>&operator_konvertierung_id=="><i class="fa fa-upload" aria-hidden="true" style="color: gray !important"></i> Hochladen von weiteren Dokumenten</a>
-							<td>
-						</tr>
-						<tr>
-							<td>
-								&nbsp;
-							</td>
-							<td>
-								<a href="index.php?go=Layer-Suche_Suchen&selected_layer_id=2&value_konvertierung_id=<? echo $konvertierung->get_id(); ?>&operator_konvertierung_id=="><i class="fa fa-upload" aria-hidden="true" style="color: gray !important"></i> Hochladen von weiteren Dokumenten</a>
+								<a href="index.php?go=Layer-Suche_Suchen&selected_layer_id=<? echo XPLANKONVERTER_KONVERTIERUNGEN_LAYER_ID; ?>&value_konvertierung_id=<? echo $konvertierung->get_id(); ?>&operator_konvertierung_id=="><i class="fa fa-upload" aria-hidden="true" style="color: gray !important"></i> Hochladen von weiteren Dokumenten</a>
 							<td>
 						</tr>
 					</table>

@@ -1109,7 +1109,8 @@ class rolle {
 								' . $this->stelle_id . ", 
 								'" . $time . "', 
 								" . $layer[$i] . '
-							)';
+							)
+							ON CONFLICT (user_id, stelle_id, time_id, layer_id) DO NOTHING';
 						#echo '<p>SQL zum Eintragen des consumierten Layers: ' . $sql;
             $ret=$this->database->execSQL($sql,4, 1);
             if ($ret[0]) {
@@ -1508,9 +1509,11 @@ class rolle {
 				l.query as pfad,
 				1 as queryable,
 				gle_view,
-				'(' || nullif(rollenfilter, '') || ')' as filter
+				'(' || nullif(rollenfilter, '') || ')' as filter,
+				coalesce(ul.export_privileg, 1) as export_privileg
 			FROM
 				kvwmap.rollenlayer AS l
+				LEFT JOIN kvwmap.used_layer ul ON l.original_layer_id = ul.layer_id AND ul.stelle_id = " . $this->stelle_id . "
 			WHERE
 				l.stelle_id = " . $this->stelle_id . " AND
 				l.user_id = " . $this->user_id . "
@@ -1679,7 +1682,23 @@ class rolle {
 		}
 		foreach ($formvars['group_checkbox'] as $group_id => $aktiv_status) {
 			[$id_value, $id_type] = split_id($group_id);
-			if ($id_type === 'collection') {
+			if ($id_type === 'collection_layer') {
+				$sql = "
+					UPDATE
+						kvwmap.collection_layer2rolle clr
+					SET
+						aktivstatus = $1
+						" . ($aktiv_status == 0 ? ', querystatus = 0' : '') . "
+					WHERE
+						clr.user_id = $2 AND
+						clr.stelle_id = $3 AND
+						clr.collection_layer_id = $4
+				";
+				$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
+				$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern des aktiven Collection Layers zur Rolle:", 4);
+				$this->database->execSQL($sql, 4, $this->loglevel, false, $this->database->prepared_params);
+			}
+			elseif ($id_type === 'collection') {
 				$sql = "
 					UPDATE
 						kvwmap.collection_layer2rolle clr
@@ -1717,7 +1736,8 @@ class rolle {
 						cg.id = $4
 				";
 				$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
-				$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern der aktiven Collection Layer zur Rolle:", 4);
+				$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern der Layer der aktiven Collection Group zur Rolle:", 4);
+				$this->database->execSQL($sql, 4, $this->loglevel, false, $this->database->prepared_params);
 			}
 			else {
 				// normale Layergruppe
@@ -2144,14 +2164,16 @@ class rolle {
 					stelle_id,
 					name,
 					layers,
-					query
+					query,
+					layer_params
 				)
 				SELECT " .
 					$user_id . "," .
 					$stelle_id . ",
 					name,
 					layers,
-					query
+					query,
+					layer_params
 				FROM
 					kvwmap.rolle_saved_layers
 				WHERE
@@ -2178,14 +2200,12 @@ class rolle {
 	 * @return int 1 | 0 Wenn success 1 else 0
 	 */
 	function setRolle($user_id, $stelle_id, $default_user_id, $parent_stelle_id = NULL) {
-		$role = Role::find_by_id($this->gui_object, $user_id, $stelle_id);
-
 		# trägt die Rolle für einen Benutzer ein.
 		if ($default_user_id > 0 AND ($default_user_id != $user_id OR $parent_stelle_id)) {
-			$result = $role->set_rolle_from_default_user_or_parent_stelle($user_id, $stelle_id, $default_user_id, $parent_stelle_id);
+			$result = Role::set_rolle_from_default_user_or_parent_stelle($this->database, $user_id, $stelle_id, $default_user_id, $parent_stelle_id);
 		}
 		else {
-			$result = $role->set_rolle_from_stelle_default($user_id, $stelle_id);
+			$result = Role::set_rolle_from_stelle_default($this->database, $user_id, $stelle_id);
 		}
 		$this->debug->write("<p>file:rolle.php class:rolle function:setRolle - Einfügen einer neuen Rolle:<br>" . $result['sql'], 4);
 		if (!$result['success']) {
@@ -2397,35 +2417,58 @@ class rolle {
 			}
 		}
 		else {
-			for ($j = 0; $j < count_or_0($layerids); $j++){
-				$sql = "
-					INSERT INTO kvwmap.u_groups2rolle 
+			$layerids = array_values(array_unique(array_map('intval',	$layerids ?? [])));
+			if (count($layerids) === 0) {
+					return 1;
+			}
+			$layerids_sql = implode(',', $layerids);
+	
+			$sql = "
 					WITH RECURSIVE cte (group_id) AS (
-						SELECT 
-            	coalesce(ul.group_id, l.gruppe) AS group_id
-						FROM
-          		kvwmap.used_layer ul JOIN
-            	kvwmap.layer l ON ul.layer_id = l.layer_id
-            WHERE 
-            	l.layer_id = " . $layerids[$j] . " AND
-            	ul.stelle_id = " . $stelle_id . "
-						UNION ALL
-						SELECT obergruppe FROM kvwmap.u_groups, cte WHERE cte.group_id = u_groups.id AND obergruppe IS NOT NULL
+							SELECT
+									coalesce(ul.group_id, l.gruppe) AS group_id
+							FROM
+									kvwmap.used_layer ul
+									JOIN kvwmap.layer l
+											ON ul.layer_id = l.layer_id
+							WHERE
+									l.layer_id = ANY (
+											ARRAY[" . $layerids_sql . "]
+									)
+									AND ul.stelle_id = " . $stelle_id . "
+	
+							UNION
+	
+							SELECT
+									ug.obergruppe
+							FROM
+									kvwmap.u_groups ug
+									JOIN cte
+											ON cte.group_id = ug.id
+							WHERE
+									ug.obergruppe IS NOT NULL
 					)
-					SELECT 
-						" . $user_id . ", 
-						" . $stelle_id . ", 
-						group_id, 
-						0
+					INSERT INTO kvwmap.u_groups2rolle (
+							user_id,
+							stelle_id,
+							id,
+							status
+					)
+					SELECT
+							" . $user_id . ",
+							" . $stelle_id . ",
+							group_id,
+							0
 					FROM cte
-					ON CONFLICT (user_id, stelle_id, id) DO NOTHING;";
-				#echo '<br>Gruppen: '.$sql;
-				$this->debug->write("<p>file:rolle.php class:rolle function:setGroups - Setzen der Gruppen der Rollen:<br>".$sql,4);
-				$this->database->execSQL($sql);
-				if (!$this->database->success) { 
-					$this->debug->write("<br>Abbruch in ".htmlentities($_SERVER['PHP_SELF'])." Zeile: ".__LINE__,4); 
-					return 0; 
-				}
+					WHERE group_id IS NOT NULL
+					ON CONFLICT (user_id, stelle_id, id) DO NOTHING;
+			";
+			#echo '<br>Gruppen: '.$sql;
+			$this->debug->write("<p>file:rolle.php class:rolle function:setGroups - Setzen der Gruppen der Rollen:<br>".$sql,4);
+			$this->database->execSQL($sql);
+			if (!$this->database->success) { 
+				$this->debug->write("<br>Abbruch in ".htmlentities($_SERVER['PHP_SELF'])." Zeile: ".__LINE__,4); 
+				return 0; 
 			}
 		}
 		return 1;
@@ -2482,60 +2525,61 @@ class rolle {
 	}
 
 	static function clear_groups2rolle($database) {
-		$sql = "
-			DELETE FROM
-				kvwmap.u_groups2rolle
-			USING 
-				kvwmap.u_groups2rolle g2r LEFT JOIN
-				(
-					SELECT DISTINCT
-						*
-					FROM
-						(
-							WITH RECURSIVE cte (stelle_id, user_id, group_id) AS (
-								(
-									SELECT DISTINCT
-										ul.stelle_id AS stelle_id,
-										r.user_id,
-										coalesce(ul.group_id, l.gruppe) AS group_id
-									FROM
-										kvwmap.used_layer ul JOIN
-										kvwmap.layer l ON ul.layer_id = l.layer_id JOIN
-										kvwmap.rolle r ON ul.stelle_id = r.stelle_id
-									UNION ALL
-									SELECT DISTINCT
-										stelle_id,
-										user_id,
-										gruppe
-									FROM
-										kvwmap.rollenlayer
-								)
-								UNION ALL
-								SELECT 
-										cte.stelle_id,
-										cte.user_id,
-										obergruppe AS group_id
-								FROM 
-										kvwmap.u_groups, cte 
-								WHERE 
-										cte.group_id = u_groups.id AND 
-										obergruppe IS NOT NULL
-							)
-							SELECT * FROM cte
-						) sub
-					WHERE
-						group_id IS NOT NULL
-				) n ON 
-					g2r.stelle_id = n.stelle_id AND 
-					g2r.user_id = n.user_id AND 
-					g2r.id = n.group_id
-			WHERE
-				g2r.stelle_id = u_groups2rolle.stelle_id AND 
-				g2r.user_id = u_groups2rolle.user_id AND 
-				g2r.id = u_groups2rolle.id AND 
-				n.stelle_id IS NULL AND
-				n.user_id IS NULL AND
-				n.group_id IS NULL
+		$sql = "			
+			SET jit = off;
+
+			WITH RECURSIVE cte (stelle_id, user_id, group_id) AS (
+				SELECT
+					ul.stelle_id,
+					r.user_id,
+					COALESCE(ul.group_id, l.gruppe) AS group_id
+				FROM
+					kvwmap.used_layer ul JOIN
+					kvwmap.layer l ON l.layer_id = ul.layer_id JOIN
+					kvwmap.rolle r ON r.stelle_id = ul.stelle_id
+
+				UNION
+
+				SELECT
+					g2r.stelle_id,
+					g2r.user_id,
+					g2r.id
+				FROM
+					kvwmap.u_groups2rolle g2r JOIN
+					kvwmap.collections c ON g2r.id = c.group_id
+
+				UNION ALL
+
+				SELECT
+					stelle_id,
+					user_id,
+					gruppe AS group_id
+				FROM
+					kvwmap.rollenlayer
+
+				UNION
+
+				SELECT
+					c.stelle_id,
+					c.user_id,
+					ug.obergruppe AS group_id
+				FROM
+					cte c JOIN
+					kvwmap.u_groups ug ON ug.id = c.group_id
+				WHERE
+					ug.obergruppe IS NOT NULL
+			)
+			DELETE FROM kvwmap.u_groups2rolle AS target
+			WHERE NOT EXISTS (
+				SELECT 1
+				FROM cte n
+				WHERE
+					n.stelle_id = target.stelle_id AND
+					n.user_id   = target.user_id AND
+					n.group_id  = target.id
+			);
+
+			SET jit = on;
 		";
 		// echo '<br>SQL zum Löschen nicht mehr benötigter groups2rolle Eintragungen: ' . $sql . '<br>'; 
 		$database->execSQL($sql);
@@ -2741,16 +2785,39 @@ class rolle {
 		return $ret;
 	}
 	
-	function getLayerComments($id, $stelle_id, $user_id) {
-		global $admin_stellen;
-		$conditions = array();
-		$conditions[] = "(user_id = " . $user_id . " OR user_id IS NULL)";
-		if ($stelle_id != '') {
-			$conditions[] = "stelle_id = " . $stelle_id;
+	/**
+	 * Fragt die gespeicherten Themenauswahlen ab:
+	 * - Wenn nur die $id gegeben ist: nur diese,
+	 * - Wenn nur die $user_id und $stelle_id gegeben sind: nur für die dazugehörige Rolle
+	 * - Wenn $is_admin_stelle true ist: zusätzlich alle dessen user_id null ist, das sind die, die von Administratoren angelegt wurden und anderen zur Verfügung stehen sollen.
+	 */
+	function getLayerComments($id = null, $stelle_id = null, $user_id = null, $is_admin_stelle = false) {
+		$conditions = [];
+		$where_conditions = [];
+		$layerComments = [];
+
+		if ($id) {
+			$conditions[] = 'id = ' . (int)$id;
 		}
-		if ($id != '') {
-			$conditions[] = "id = " . $id;
+
+		if ($user_id) {
+			$conditions[] = "(user_id = " . (int)$user_id . " OR user_id IS NULL)";
 		}
+
+		if ($stelle_id) {
+			$conditions[] = 'stelle_id = ' . (int)$stelle_id;
+		}
+
+		if ($conditions) {
+			$where_conditions[] = '(' . implode(" AND\n\t\t\t\t", $conditions) . ')';
+		}
+
+		if ($is_admin_stelle) {
+			$where_conditions[] = 'user_id IS NULL';
+		}
+
+		$where = ($where_conditions ? "\n\t\t\tWHERE\n\t\t\t\t" . implode(" OR\n\t\t\t\t", $where_conditions) : '');
+
 		$sql = "
 			SELECT
 				id,
@@ -2758,20 +2825,21 @@ class rolle {
 				stelle_id,
 				name,
 				array_to_string(layers, ',') as layers,
-				query
+				query,
+				layer_params
 			FROM
-				kvwmap.rolle_saved_layers
-			WHERE
-				" . implode(" AND\n				", $conditions) . "
+				kvwmap.rolle_saved_layers"
+			. $where . "
 			ORDER BY
 				name
 		";
-		// echo '<br>Sql: ' . $sql;
+		// echo '<br>Abfrage der Themenauswahlen: ' . $sql;
 		$ret = $this->database->execSQL($sql, 4, 0);
 		if (!$this->database->success) {
 			# Fehler bei Datenbankanfrage
 			$ret[0] = 1;
-			$ret[1] = '<br>Fehler beim Laden der Themenauswahl.<br>' . $ret[1];
+			$ret[1] = $ret['msg'] = '<br>Fehler beim Laden der Themenauswahl.<br>' . $ret[1];
+			$ret['success'] = false;
 		}
 		else {
 			while ($rs = pg_fetch_assoc($ret[1])) {
@@ -2779,6 +2847,8 @@ class rolle {
 			}
 			$ret[0] = 0;
 			$ret[1] = $layerComments;
+			$ret['success'] = true;
+			$ret['msg'] = 'Themenauswahl erfolgreich abgefragt.';
 		}
 		return $ret;
 	}
@@ -2826,12 +2896,22 @@ class rolle {
 				}
 			}
 		}
+
 		$record = array(
 			'user_id' => $user_id ?: 'NULL',
 			'stelle_id' => $stelle_id ?: 'NULL',
 			'name' => "'" . $comment . "'",
 			'layers' => "'{" . implode(',', $layers) . "}'",
-			'query' => "'" . implode(',', $query) . "'"
+			'query' => "'" . implode(',', $query) . "'",
+			'layer_params' => "'" . json_encode(
+				array_map(
+					function($param) {
+						return array($param['key'] => rolle::$layer_params[$param['key']]);
+					},
+					array_values($layerset['layer_params'])
+				),
+				JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+			) . "'::jsonb"
 		);
 		$sql = "
 			INSERT INTO

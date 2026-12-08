@@ -666,34 +666,6 @@ class PgObject {
 		}
 		return $results;
 	}
-	/* Für Postgres Version in der RETURNING zusammen mit RULE und Bedingung funktioniert. 
-	function create($data = '') {
-		if (!empty($data))
-			$this->data = $data;
-
-		$values = array_map(
-			function($value) {
-				return (is_array($value) ? "{" . implode(", ", $value) . "}" : $value);
-			},
-			$this->getValues()
-		);
-
-		$sql = "
-			INSERT INTO " . $this->qualifiedTableName . " (
-				" . implode(', ', $this->getKeys()) . "
-			)
-			VALUES (" .
-				"'" . implode("', '", $values) . "'
-			)
-			RETURNING id
-		";
-		$this->debug->show('create sql: ' . $sql, $this->show);
-		$query = pg_query($this->database->dbConn, $sql);
-		$row = pg_fetch_assoc($query);
-		$this->set($this->identifier, $row[$this->identifier]);
-		return $this->get('id');
-	} */
-
 
 	/*
 	* Function insert new dataset if not exists else update it with data values
@@ -707,8 +679,11 @@ class PgObject {
 		if (!empty($data)) {
 			$this->data = $data;
 		}
-		if ($this->data[$this->identifier] == '' OR $this->data[$this->identifier] == 0) {
-			unset($this->data[$this->identifier]);
+		foreach ($this->identifiers AS $identifier) {
+			$value = $this->data[$identifier['column']];
+			if ((is_string($value) && $value === '') || (is_int($value) && $value === 0)) {
+				unset($this->data[$identifier['column']]);
+			}
 		}
 		$values = array_map(
 			function($value) {
@@ -1054,23 +1029,16 @@ class PgObject {
 		$this->debug->show('setKeysFromFormvars', PgObject::$write_debug);
 		$result = $this->getColumnsFromTable();
 		if (!$result['success']) {
-			echo '<br>hier';
 			return $result;
 		}
-		$this->data = array_map(
-			function($attribute) { return null; },
-			array_flip(
-				array_intersect(
-					array_keys($formvars),
-					array_map(
-						function($attribute) {
-							return $attribute['column_name'];
-						},
-						$this->columns
-					)
-				)
-			)
-		);
+
+		$this->data = array();
+		foreach ($this->columns AS $column) {
+			if (array_key_exists($column['column_name'], $formvars)) {
+				$this->set($column['column_name'], $formvars[$column['column_name']]);
+			}
+		}
+
 		return array(
 			'success' => true,
 			'data' => $this->data

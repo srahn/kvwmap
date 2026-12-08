@@ -1,4 +1,25 @@
 <?
+
+function getMapServerVersion() {
+	if (function_exists('msGetVersionInt')) {
+		$version = msGetVersionInt();
+	} 
+	elseif (function_exists('ms_GetVersionInt')) {
+		$version = ms_GetVersionInt();
+	} 
+	else {
+		return 0;
+	}
+	$major = intdiv($version, 10000);
+	$minor = intdiv($version % 10000, 100);
+	$patch = $version % 100;
+	return (int)($major . $minor . $patch);
+}
+
+if (!defined('MAPSERVERVERSION')) {
+	define('MAPSERVERVERSION', getMapServerVersion());
+}
+
 function split_id($id): array {
 	if (strpos($id, '_') === false) {
 		if ($id > 0) {
@@ -97,7 +118,7 @@ function value_of($array, $key) {
 function replace_params_link($str, $params, $layer_id) {
 	if (is_array($params)) {
 		foreach($params AS $key => $value){
-			$str = str_replace('$'.$key, '<a href="javascript:void(0)" onclick="getLayerOptions(' . $layer_id .  ')">' . $value . '</a>', $str);
+			$str = str_replace('$'.$key, '<a href="javascript:void(0)" onclick="getLayerOptions(\'' . $layer_id .  '\')">' . $value . '</a>', $str);
 		}
 	}
 	return $str;
@@ -318,21 +339,7 @@ class GUI {
     include(LAYOUTPATH.'languages/'.$language.'.php');
   }
 
-	/**
-	 * function uses the following formvars to set the filter for reading layers
-	 * - nurAktiveLayer
-	 * - nurAufgeklappteLayer
-	 * - nurFremdeLayer
-	 * - nurNameLike
-	 * - class_load_level: 2 = für alle Layer die Klassen laden, 1 = nur für aktive Layer laden, 0 = keine Klassen laden
-	 * @param string $loadMapSource von wo die Daten für die map geladen werden sollen Post, File oder DataBase
-	 * @param Array $layerset Array der Layer die geladen werden sollen. (optional) mit folgenden keys (siehe result set von function mapDb->read_Layer):
-	 *		list Layer[] Liste von Layerobjekten
-	 *		anzLayer Integer Anzahl der Layer in list
-	 * @param Boolean $strict_layer_name Optional Parameter. Wenn true wird die Layervariable name immer mit dem Layerattribute Name gesetzt
-	 *  																 unabhängig ob in der Stelle die Verwendung von alias für Layer gesetzt ist.
-	 */
-  function loadMap($loadMapSource, $layerset = array(), $strict_layer_name = false) {
+  function loadMap($loadMapSource, $layerset = array(), $strict_layer_name = false, $saved_layer_ids = array()) {
 		$this->group_has_active_layers = array();
     $this->debug->write("<p>Funktion: loadMap('" . $loadMapSource . ")",4);
     switch ($loadMapSource) {
@@ -512,12 +519,15 @@ class GUI {
 				  exit;
 				}
 				else {
+					$min_diff = ($this->user->rolle->epsg_code == 4326 ? 0.0001 : 1);
 					if ($this->user->rolle->oGeorefExt->minx < $this->Stelle->MaxGeorefExt->minx)			$this->user->rolle->oGeorefExt->minx = $this->Stelle->MaxGeorefExt->minx;
 					if ($this->user->rolle->oGeorefExt->miny < $this->Stelle->MaxGeorefExt->miny)			$this->user->rolle->oGeorefExt->miny = $this->Stelle->MaxGeorefExt->miny;
 					if ($this->user->rolle->oGeorefExt->maxx > $this->Stelle->MaxGeorefExt->maxx)			$this->user->rolle->oGeorefExt->maxx = $this->Stelle->MaxGeorefExt->maxx;
 					if ($this->user->rolle->oGeorefExt->maxy > $this->Stelle->MaxGeorefExt->maxy)			$this->user->rolle->oGeorefExt->maxy = $this->Stelle->MaxGeorefExt->maxy;
 					if ($this->user->rolle->oGeorefExt->maxx <= $this->user->rolle->oGeorefExt->minx) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + 1;
 					if ($this->user->rolle->oGeorefExt->maxy <= $this->user->rolle->oGeorefExt->miny) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + 1;
+					if ($this->user->rolle->oGeorefExt->maxx - $this->user->rolle->oGeorefExt->minx < $min_diff) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + $min_diff;
+					if ($this->user->rolle->oGeorefExt->maxy - $this->user->rolle->oGeorefExt->miny < $min_diff) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + $min_diff;
 					if (value_of($this->formvars, 'go') != 'OWS') {
 						$map->setextent($this->user->rolle->oGeorefExt->minx,$this->user->rolle->oGeorefExt->miny,$this->user->rolle->oGeorefExt->maxx,$this->user->rolle->oGeorefExt->maxy);
 					}
@@ -606,6 +616,7 @@ class GUI {
         $reference_map->reference->status = MS_ON;
 				$reference_map->reference->color->setRGB(-1,-1,-1);
 				$reference_map->reference->outlinecolor->setRGB(255,0,0);
+				$reference_map->selectOutputFormat('png');
 
         # Scalebarobject
         $map->scalebar->status = MS_ON;
@@ -635,7 +646,7 @@ class GUI {
 				// echo '<p>Alle Gruppen: ' . print_r($this->groupset, true);
 
 				# Filter für read_Layer
-				$mapDB->nurAktiveLayer = $this->user->rolle->hide_deactivated_layers ?? value_of($this->formvars, 'nurAktiveLayer');
+				$mapDB->nurAktiveLayer = ($this->user->rolle->hide_deactivated_layers OR value_of($this->formvars, 'nurAktiveLayer'));
 				$mapDB->nurAufgeklappteLayer = value_of($this->formvars, 'nurAufgeklappteLayer');
 				$mapDB->nurFremdeLayer = value_of($this->formvars, 'nurFremdeLayer');
 				$mapDB->nurNameLike = value_of($this->formvars, 'nurNameLike');
@@ -657,7 +668,14 @@ class GUI {
 					$layerset['list'] = array_merge($layerset['list'], $rollenlayer);
 					$layerset['anzLayer'] = count($layerset['list']);
 				}
-        unset($this->layer_ids_of_group);		# falls loadmap zweimal aufgerufen wird
+
+				if (count($saved_layer_ids) > 0) {
+					foreach ($layerset['list'] as $key => $layer) {
+						$layerset['list'][$key]['aktivstatus'] = (in_array($layer['layer_id'], $saved_layer_ids) ? 1 : 0);
+					}
+				}
+
+				unset($this->layer_ids_of_group);		# falls loadmap zweimal aufgerufen wird
 				$layerset['layer_group_has_legendorder'] = array();
 				$this->error_message = '';
 				for ($i = 0; $i < $layerset['anzLayer']; $i++) {
@@ -734,17 +752,25 @@ class GUI {
 		return $drawing_order;
 	}
 
-	function list_subgroups($groupid){
+	function list_subgroups($groupid) {
 		$subgroups = '';
-		if($groupid != ''){
-			$group = $this->groupset[$groupid];
-			if(value_of($group, 'untergruppen') != ''){
-				foreach($group['untergruppen'] as $untergruppe){
-					$subgroups .= ', '.$this->list_subgroups($untergruppe);
+		if ($groupid != '') {
+			[$id_value, $id_type] = split_id($groupid);
+			if ($id_type === 'layer') {
+				$group = $this->groupset[$groupid];
+				if (value_of($group, 'untergruppen') != '') {
+					foreach($group['untergruppen'] as $untergruppe) {
+						[$id_value, $id_type] = split_id($untergruppe);
+						if ($id_type === 'layer') {
+							$subgroups .= ', ' . $this->list_subgroups($untergruppe);
+						}
+					}
+					return $groupid.$subgroups;
 				}
-				return $groupid.$subgroups;
+				else {
+					return $groupid;
+				}
 			}
-			else return $groupid;
 		}
 	}
 
@@ -2514,7 +2540,6 @@ class db_mapObj {
 		$ret = $this->db->execSQL($sql, 4, 0, true);
 		$collection_layer = array();
 		$collection_layer['list'] = array();
-		$this->disabled_classes = array();
 		while ($rs = pg_fetch_assoc($ret[1])) {
 			if ($rs['rollenfilter'] != '') {		// Rollenfilter zum Filter hinzufügen
 				if ($rs['filter'] == '') {
@@ -3003,7 +3028,7 @@ class db_mapObj {
 		}
 		else {
 			$from = "kvwmap.classes AS c";
-			$where = "c.layer_id = " . $id_value;
+			$where = "c.layer_id = " . $layer_id;
 		}
 
 		$sql = "

@@ -435,9 +435,13 @@ $GUI->nachweis_columns = [
 			if ($GUI->formvars['zoom_layer_id'] != '') {
 				$GUI->zoom_to_max_layer_extent($GUI->formvars['zoom_layer_id']);
 			}
+			// zoom_to_max_collection_layer_extent
+			if (value_of($GUI->formvars, 'zoom_collection_layer_id') != '') {
+				$GUI->zoom_to_max_collection_layer_extent($GUI->formvars['zoom_collection_layer_id']);
+			}
 			// zoom_to_max_collection_extent
-			if (value_of($this->formvars, 'zoom_collection_id') != '') {
-				$this->zoom_to_max_collection_extent($this->formvars['zoom_collection_id']);
+			if (value_of($GUI->formvars, 'zoom_collection_id') != '') {
+				$GUI->zoom_to_max_collection_extent($GUI->formvars['zoom_collection_id']);
 			}
       $GUI->queryable_vector_layers = $GUI->Stelle->getqueryableVectorLayers(NULL, $GUI->user->id, NULL, NULL, NULL, true, true);
 			if ($GUI->queryable_vector_layers['gruppe']) {
@@ -604,6 +608,85 @@ $GUI->nachweis_columns = [
 		return 1;
 	};
 
+	$GUI->getLeaRecherchen = function($lea_id, $recherche_id = NULL) use ($GUI){
+		$lea_recherchen = [];
+		$sql = "
+			SELECT
+				r.*,
+				u.vorname,
+				u.name
+			FROM 
+				lenris.lea_recherchen r
+				LEFT JOIN kvwmap.user u ON u.id = r.user_id
+			WHERE
+				lea_id = " . $lea_id .
+				($recherche_id? ' AND id = ' . $recherche_id : '') . "
+			ORDER BY
+				zeit DESC"
+		;
+		#echo $sql;
+		$GUI->debug->write("<p>getLeaRecherchen - Laden der Nachweissuchparameter",4);
+		$ret = $GUI->pgdatabase->execSQL($sql,4, 1);
+		while($rs = pg_fetch_assoc($ret[1])){
+			$lea_recherchen[$rs['id']] = $rs;
+		}
+		return $lea_recherchen;
+	};
+
+	$GUI->saveLeaRecherche = function($lea_id, $user_id, $stelle_id) use ($GUI){
+		$sql = "
+			INSERT INTO lenris.lea_recherchen 
+				(lea_id, user_id,	stelle_id, zeit, search_params)
+			VALUES (
+				" . $lea_id . ",
+				" . $user_id . ",
+				" . $stelle_id . ",
+				now(),
+				(SELECT 
+					jsonb_object_agg(key, value)
+				FROM 
+					kvwmap.rolle_nachweise,
+					jsonb_each(to_jsonb(rolle_nachweise) - ARRAY['user_id', 'stelle_id', 'showhauptart', 'markhauptart', 'order', 'columns'])
+				where
+					user_id = " . $user_id . " and
+					stelle_id = " . $stelle_id . " and
+					value <> 'null'::jsonb and 
+					value <> '\"\"'::jsonb)
+			)
+			RETURNING id;
+		";
+		#echo $sql;
+		$GUI->debug->write("<p>saveLeaRecherche - Speichern der Nachweissuchparameter",4);
+		$ret = $GUI->pgdatabase->execSQL($sql,4, 1);
+		$rs = pg_fetch_assoc($ret[1]);
+		return $rs['id'];
+	};
+
+	$GUI->saveLeaRechercheErgebnis = function($lea_recherche_id, $nachweise) use ($GUI) {
+    if (empty($nachweise)) {
+      return;
+    }
+    $values = [];
+    foreach ($nachweise as $nachweis) {
+    	$values[] = "(
+      	" . $lea_recherche_id . ",
+        " . $nachweis['client_id'] . ",
+        " . $nachweis['client_nachweis_id'] . ",
+        " . $nachweis['flurid'] . ",
+        '" . $nachweis['blattnummer'] . "',
+        " . $nachweis['vermstelle'] . ",
+        '" . $nachweis['stammnr'] . "',
+				'" . $nachweis['rissnummer'] . "',
+				" . $nachweis['art'] . "
+      )";
+    }
+    $sql = "
+        INSERT INTO lenris.lea_recherche_ergebnisse
+            (recherche_id, client_id, client_nachweis_id, flurid, blattnummer, vermstelle, stammnr, rissnummer, art)
+        VALUES " . implode(',', $values);
+    $ret = $GUI->pgdatabase->execSQL($sql, 4, 1);
+	};
+
 	$GUI->setNachweisSuchparameter = function($stelle_id, $user_id, $suchhauptart,$suchunterart,$abfrageart,$suchgemarkung,$suchflur,$stammnr,$stammnr2,$suchrissnummer,$suchrissnummer2,$suchfortfuehrung,$suchfortfuehrung2,$suchpolygon,$suchantrnr, $sdatum, $sdatum2, $svermstelle, $suchbemerkung, $flur_thematisch, $alle_der_messung, $order) use ($GUI){
 		if($suchhauptart == NULL)$suchhauptart = array();
 		if($suchunterart == NULL)$suchunterart = array();
@@ -625,8 +708,8 @@ $GUI->nachweis_columns = [
 		$sql.= "suchfortfuehrung = " . $suchfortfuehrung . ",";
 		if ($suchfortfuehrung2 == '') {$suchfortfuehrung2 = 'NULL';}
 		$sql.= "suchfortfuehrung2 = " . $suchfortfuehrung2 . ",";
-		if ($suchpolygon!='') { $sql.= "suchpolygon = '" . $suchpolygon . "',"; }
-		if ($suchantrnr!='') { $sql.= "suchantrnr = '" . $suchantrnr . "',"; }
+		$sql.= "suchpolygon = '" . $suchpolygon . "',";
+		$sql.= "suchantrnr = '" . $suchantrnr . "',";
 		$sql.= "sdatum = '" . $sdatum . "',";
 		$sql.= "sdatum2 = '" . $sdatum2 . "',";
 		if ($svermstelle!='') { $sql.= "svermStelle = " . $svermstelle . ","; }else{$sql.='svermStelle = NULL,' ;}
@@ -870,6 +953,9 @@ $GUI->nachweis_columns = [
 				$GUI->formvars['suchpolygon'] = $GUI->formvars['newpathwkt'];
 			}
 			$GUI->setNachweisSuchparameter($GUI->user->rolle->stelle_id, $GUI->user->rolle->user_id, $GUI->formvars['suchhauptart'],$GUI->formvars['suchunterart'], $GUI->formvars['abfrageart'],$GUI->formvars['suchgemarkung'],$GUI->formvars['suchflur'],$GUI->formvars['suchstammnr'],$GUI->formvars['suchstammnr2'],$GUI->formvars['suchrissnummer'],$GUI->formvars['suchrissnummer2'],$GUI->formvars['suchfortfuehrung'],$GUI->formvars['suchfortfuehrung2'],$GUI->formvars['suchpolygon'],$GUI->formvars['suchantrnr'], $GUI->formvars['sdatum'],$GUI->formvars['sdatum2'], $GUI->formvars['sVermStelle'], $GUI->formvars['suchbemerkung'], $GUI->formvars['flur_thematisch'], $GUI->formvars['alle_der_messung'], $GUI->formvars['order']);
+			if ($GUI->formvars['lea_id'] != '' AND $GUI->formvars['abfrageart'] != 'lea_id') {
+				$lea_recherche_id = $GUI->saveLeaRecherche($GUI->formvars['lea_id'], $GUI->user->rolle->user_id, $GUI->user->rolle->stelle_id);
+			}
 			# Die Anzeigeparameter werden so gesetzt, daß genau das gezeigt wird, wonach auch gesucht wurde.
 			# bzw. was als Suchparameter im Formular angegeben wurde.
 			$GUI->setNachweisAnzeigeparameter($GUI->user->rolle->stelle_id, $GUI->user->rolle->user_id, $GUI->formvars['suchhauptart'],$GUI->formvars['suchhauptart']);
@@ -912,6 +998,9 @@ $GUI->nachweis_columns = [
 						$GUI->user->rolle->saveSettings($GUI->map->extent);
 					}
 					$GUI->zoomed = true;
+				}
+				if ($lea_recherche_id) {
+					$GUI->saveLeaRechercheErgebnis($lea_recherche_id, $GUI->nachweis->Dokumente);
 				}
 				# Anzeige des Rechercheergebnisses
         $GUI->nachweisAnzeige();
@@ -1701,6 +1790,9 @@ $GUI->nachweis_columns = [
 		elseif ($GUI->formvars['zoom_layer_id'] != '') {
 			$GUI->zoom_to_max_layer_extent($GUI->formvars['zoom_layer_id']);
 		}
+		elseif ($GUI->formvars['zoom_collection_layer_id'] != '') {
+			$GUI->zoom_to_max_collection_layer_extent($GUI->formvars['zoom_collection_layer_id']);
+		}
 		elseif ($GUI->formvars['zoom_collection_id'] != '') {
 			$GUI->zoom_to_max_collection_extent($GUI->formvars['zoom_collection_id']);
 		}
@@ -1758,7 +1850,7 @@ $GUI->nachweis_columns = [
 	$GUI->nachweiseGeometrieuebernahme = function() use ($GUI){
 		$GUI->nachweis = new Nachweis($GUI->pgdatabase, $GUI->user->rolle->epsg_code);
 		$GUI->hauptdokumentarten = $GUI->nachweis->getHauptDokumentarten();
-		$ret=$GUI->nachweis->Geometrieuebernahme($GUI->formvars['ref_geom'], $GUI->formvars['id'], $GUI->Stelle->isFunctionAllowed('gepruefte_Nachweise_bearbeiten'));
+		$ret=$GUI->nachweis->Geometrieuebernahme($GUI->formvars['ref_geom'], $GUI->formvars['id'], $GUI->Stelle->isFunctionAllowed('gepruefte_Nachweise_bearbeiten'), $GUI->user);
     $GUI->formvars = array_merge($GUI->formvars, $GUI->getNachweisParameter($GUI->user->rolle->stelle_id, $GUI->user->rolle->user_id));
 		$GUI->nachweis->getNachweise(0,$GUI->formvars['suchpolygon'],$GUI->formvars['suchgemarkung'],$GUI->formvars['suchstammnr'],$GUI->formvars['suchrissnummer'],$GUI->formvars['suchfortfuehrung'],$GUI->formvars['suchhauptart'],$GUI->formvars['richtung'],$GUI->formvars['abfrageart'], $GUI->formvars['order'],$GUI->formvars['suchantrnr'], $GUI->formvars['sdatum'], $GUI->formvars['sVermStelle'], $GUI->formvars['suchgueltigkeit'], $GUI->formvars['sdatum2'], $GUI->formvars['suchflur'], $GUI->formvars['flur_thematisch'], $GUI->formvars['suchunterart'], $GUI->formvars['suchbemerkung'], NULL, $GUI->formvars['suchstammnr2'], $GUI->formvars['suchrissnummer2'], $GUI->formvars['suchfortfuehrung2'], $GUI->formvars['suchgeprueft']);
     if($ret[0] != ''){
@@ -1917,12 +2009,37 @@ $GUI->nachweis_columns = [
 			$GUI->delete_Dokumentauswahl($GUI->formvars['dokauswahlen']);
 			$GUI->formvars['dokauswahl_name'] = '';
 		}
+		$nachweis = new Nachweis($GUI->pgdatabase, $GUI->user->rolle->epsg_code);		
 		# die Namen aller gespeicherten Dokumentauswahlen dieser Rolle laden
 		$GUI->dokauswahlset=$GUI->get_Dokumentauswahl($GUI->user->rolle->stelle_id, $GUI->user->rolle->user_id, NULL);
+		# aktuellen Kartenausschnitt laden + zeichnen!
+		$saved_scale = $GUI->reduce_mapwidth(207);
+		$GUI->loadMap('DataBase');
 		if($GUI->formvars['CMD'] == ''){		# wenn nicht navigiert wurde
 			# Abfragen aller aktuellen Such- und Anzeigeparameter aus der Datenbank
-			$nachweisSuchParameter=$GUI->getNachweisParameter($GUI->user->rolle->stelle_id, $GUI->user->rolle->user_id);
-			$GUI->formvars=array_merge($GUI->formvars,$nachweisSuchParameter);
+
+			if($GUI->formvars['lea_id'] != '') {
+				$GUI->zoomToLEA($nachweis, $GUI->formvars['lea_id'], 10);
+				$GUI->lea_recherchen = $GUI->getLeaRecherchen($GUI->formvars['lea_id']);
+				if ($GUI->formvars['lea_recherche_id'] != '') {
+					$lea_search_params = json_decode($GUI->lea_recherchen[$GUI->formvars['lea_recherche_id']]['search_params'], true);
+					$lea_search_params['suchhauptart'] = array_filter(explode(',', $lea_search_params['suchhauptart']));
+					$lea_search_params['suchunterart'] = array_filter(explode(',', $lea_search_params['suchunterart']));
+					$GUI->formvars = array_merge($GUI->formvars, $lea_search_params);
+					if($GUI->formvars['suchpolygon'] != ''){
+						$GUI->formvars['pathwkt'] = $GUI->formvars['suchpolygon'];
+						$GUI->formvars['newpathwkt'] = $GUI->formvars['suchpolygon'];
+						$GUI->formvars['firstpoly'] = 'true';
+						$GUI->formvars['last_doing'] = 'draw_second_polygon';
+						$GUI->formvars['last_button'] = 'pgon0';
+					}
+				}
+			}
+			if ($GUI->formvars['lea_recherche_id'] == '') {
+				$nachweisSuchParameter=$GUI->getNachweisParameter($GUI->user->rolle->stelle_id, $GUI->user->rolle->user_id);
+				$GUI->formvars=array_merge($GUI->formvars,$nachweisSuchParameter);
+			}
+
 			if($GUI->formvars['FlurstKennz'] != ''){		# über die Flurstückssuche gefundene Flurstücke -> Geometrie als Suchpolygon übernehmen
 				$GUI->formvars['suchpolygon'] = $GUI->pgdatabase->getGeomfromFlurstuecke($GUI->formvars['FlurstKennz'], $GUI->user->rolle->epsg_code);
 			}
@@ -1949,7 +2066,6 @@ $GUI->nachweis_columns = [
     $GUI->titel='Dokumentenrecherche';
     $GUI->main= PLUGINS."nachweisverwaltung/view/dokumentenabfrageformular.php";
     
-		$nachweis = new Nachweis($GUI->pgdatabase, $GUI->user->rolle->epsg_code);
 		$GUI->hauptdokumentarten = $nachweis->getHauptDokumentarten();
     $GUI->dokumentarten = $nachweis->getDokumentarten();
 			
@@ -1971,17 +2087,11 @@ $GUI->nachweis_columns = [
     $GUI->FormObjVermStelle=$GUI->getFormObjVermStelle('sVermStelle', $GUI->formvars['sVermStelle']);
 		$GUI->FormObjVermStelle->addJavaScript('onchange', "document.getElementById('abfrageart_attr').checked = true;");
     $GUI->FormObjVermStelle->insertOption('', NULL, '--- Auswahl ---', 0);    
-    # aktuellen Kartenausschnitt laden + zeichnen!
-    $saved_scale = $GUI->reduce_mapwidth(207);
-		$GUI->loadMap('DataBase');
 		if($saved_scale != NULL AND !isset($GUI->formvars['datum']))$GUI->scaleMap($saved_scale);		# nur beim ersten Aufruf den Extent so anpassen, dass der alte Maßstab wieder da ist
     if ($GUI->formvars['CMD']!='') {
       # Nur Navigieren
       $GUI->navMap($GUI->formvars['CMD']);
     }
-		elseif($GUI->formvars['lea_id'] != '') {
-			$GUI->zoomToLEA($nachweis, $GUI->formvars['lea_id'], 10);
-		}
 	
     $GUI->queryable_vector_layers = $GUI->Stelle->getqueryableVectorLayers(NULL, $GUI->user->id, NULL, NULL, NULL, true, true);
     

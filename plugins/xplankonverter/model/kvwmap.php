@@ -117,15 +117,18 @@
 
 				# Create Konvertierung and get konvertierung_id
 				$konvertierung = new Konvertierung($GUI);
-				$konvertierung->create(
-					$xp_plan->get_anzeige_name(),
-					$GUI->Stelle->epsg_code,
-					$GUI->user->rolle->epsg_code,
-					$planart,
-					$GUI->Stelle->id,
-					$GUI->user->id
-				);
-				
+				$result = $konvertierung->create(array(
+					"bezeichnung" => $xp_plan->get_anzeige_name(),
+					"geom_precision" => 15,
+					"epsg" => $GUI->Stelle->epsg_code,
+					"input_epsg" => $GUI->user->rolle->epsg_code,
+					"output_epsg" => $GUI->Stelle->epsg_code,
+					"planart" => $planart,
+					"uploaded_xplan_gml_file_name" => $konvertierung->config['plan_file_name'],
+					"stelle_id" => $GUI->Stelle->id,
+					"user_id" => $GUI->user->id
+				));
+				// ToDo: Hier Fehler abfangen und behandeln.
 				$konvertierung_id = $konvertierung->get_id();
 				$xp_plan->set('konvertierung_id', $konvertierung_id);
 				//$xp_plan->update();
@@ -334,7 +337,7 @@
 
 	/**
 	 * This function save the uploaded file on the server, test if it is a zip file
-	 * and if it contain the correkt files. After this the files will be validated
+	 * and if it contain the correct files. After this the files will be validated
 	 * at XPlanung-Leitstelle. It removes uploaded files and returns messages in error case.
 	 * If both files are valid, it creates a konvertierung, saves the validation reports,
 	 * moves the data to uploaded_gml diretory, removes the tmp_dir and
@@ -360,7 +363,6 @@
 		try {
 			$upload_validation_result = $konvertierung->validate_uploaded_files($upload_path, $upload_files, ($GUI->formvars['digital_mv'] === 'true' ? 'MV' : null));
 			if (!$upload_validation_result['success']) {
-				$upload_validation_result['msg'] = $msg . ' ' . $upload_validation_result['msg']; 
 				return $upload_validation_result;
 			}
 		} catch (Exception $ex) {
@@ -384,7 +386,7 @@
 			return $result_zusammenzeichnung;
 		}
 
-		$msg = $konvertierung->config['title'];
+		$msg .= $konvertierung->config['title'];
 
 		if ($konvertierung->get('planart') == 'FP-Plan') {
 			if (file_exists($upload_path . $zip_dir . 'Einzelfassungen.gml')) {
@@ -404,26 +406,35 @@
 		# Hochgeladene Zusammenzeichnung hat Prüfung im XPlanValidator bestanden
 		# Create Konvertierung and get konvertierung_id
 		# Bezeichnung wird später wenn die Zusammenzeichnung eingelesen wurde noch entsprechend der Zusammenzeichnung.gml aktualisiert.
-		$konvertierung_id = $result = $konvertierung->create(
-			$GUI->konvertierung->config['title'] . ' aus Datei ' . $upload_file['name'],
-			$GUI->Stelle->epsg_code,
-			$GUI->user->rolle->epsg_code,
-			$GUI->formvars['planart'],
-			$konvertierung->stelle_id, // wurde bei der Validierung des ags ermittelt (fn: validate_ags_in_name)
-			$GUI->user->id,
-			$konvertierung->get_plan_file_name()
+		$data = array(
+			"bezeichnung" => $GUI->konvertierung->config['title'] . ' aus Datei ' . $upload_file['name'],
+			"geom_precision" => 15,
+			"gml_layer_group_id" => null,
+			"epsg" => $GUI->Stelle->epsg_code,
+			"input_epsg" => $GUI->user->rolle->epsg_code,
+			"output_epsg" => $GUI->Stelle->epsg_code,
+			"planart" => $GUI->formvars['planart'],
+			"uploaded_xplan_gml_file_name" => ($konvertierung->get_plan_file_name() ?: $konvertierung->config['plan_file_name']),
+			"stelle_id" => ($konvertierung->stelle_id ?: $GUI->Stelle->id) , // wurde bei der Validierung des ags ermittelt (fn: validate_ags_in_name > get_stelle_id_from_ags) oder aus current stelle
+			"user_id" => $GUI->user->id
 		);
+		if (array_key_exists('konvertierung_id', $GUI->formvars) AND $GUI->formvars['konvertierung_id'] != '') {
+			$data['ersetzt_konvertierung_id'] = $GUI->formvars['konvertierung_id'];
+		}
+		$GUI->debug->write('Lege Konvertierung an mit data: ' . print_r($data, true));
+		$result = $konvertierung->create($data);
 		if (!$result['success']) {
 			return array(
 				'success' => false,
-				'msg' => 'Fehler beim Anlegen der Konvertierung. ' . $result['msg']
+				'msg' => 'Fehler beim Anlegen der Konvertierung. ' . $result['msg'] . ' result: ' . print_r($result, true)
 			);
 		}
+		$konvertierung_id = $konvertierung->get_id();
 		$konvertierung->create_directories();
 
 		# move files from tmp to upload folder from konvertierung
 		rename($upload_path, $konvertierung->get_file_path('uploaded_xplan_gml'));
-		$msg .= '<br>Temporäre Dateien von ' . $upload_path . ' nach ' .  $konvertierung->get_file_path('uploaded_xplan_gml') . ' kopiert.';
+		$msg .= '<br>Temporäre Dateien im Verzeichnis ' .  $konvertierung->get_file_path('uploaded_xplan_gml') . ' gespeichert.<br>';
 
 		if ($GUI->formvars['skip_xplanvalidator'] === 'true') {
 			$msg .= $result_zusammenzeichnung['msg'];
@@ -456,8 +467,13 @@
 	};
 
 	$GUI->xplankonverter_import_plan = function($xplan_gml_path, $variante) use ($GUI) {
-		# Importiert die Datei, die im Job angegeben ist
 		$file_zusammenzeichnung = $GUI->konvertierung->get_file_path($xplan_gml_path) . $GUI->konvertierung->get_plan_file_name();
+		if (!file_exists($file_zusammenzeichnung)) {
+			$GUI->konvertierung->set('error_id', 1);
+			$GUI->konvertierung->update();
+			send_error('Datei ' . $file_zusammenzeichnung . ' zum einlesen in die Datenbank wurde auf dem Server nicht gefunden!', 'Planimport abgebrochen');
+			exit;
+		}
 
 		$gml_extractor = new Gml_extractor($GUI->pgdatabase, $file_zusammenzeichnung, 'xplan_gmlas_tmp_' . $GUI->user->id);
 
@@ -518,9 +534,113 @@
 		);
 	};
 
+	$GUI->xplankonverter_replace_plan_auswahl = function($konvertierung_id_origin, $konvertierung_id_new) use ($GUI) {
+		global $admin_stellen;
+		if (empty($konvertierung_id_new)) {
+			return array(
+				'success' => false,
+				'msg' => "Es wurde kein Plan ausgewählt, der für die Ersetzung verwendet werden soll. Der Parameter konvertierung_id_new ist leer."
+			);
+		}
+		$konvertierung_new = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id_new);
+		if (empty($konvertierung_new->get_id())) {
+			return array(
+				'success' => false,
+				'msg' => 'Die Konvertierung mit id: ' . $konvertierung_id_new . ', die den alten Plan erstetzen soll, konnte nicht gefunden werden.'
+			);
+		}
+		$GUI->konvertierung_new = $konvertierung_new;
+		$GUI->ersetzbare_konvertierungen = array_map(
+			function($konvertierung) {
+				return array(
+					'value' => $konvertierung->get('konvertierung_id'),
+					'output' => $konvertierung->get('anzeige_name') . " (" . $konvertierung->get('konvertierung_id') . ")"
+				);
+			},
+			$GUI->ersetzbare_konvertierungen = Konvertierung::find_by_same_ags($GUI, $konvertierung_new)
+		);
+
+		$GUI->konvertierung_id_origin = null;
+		$GUI->konvertierung_origin = null;
+		if (!empty($konvertierung_id_origin)) {
+			$konvertierung_origin = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id_origin);
+			if (empty($konvertierung_origin->get_id())) {
+				return array(
+					'success' => false,
+					'msg' => 'Die Konvertierung mit id: ' . $konvertierung_id_origin . ', die ersetzt werden soll, konnte nicht gefunden werden.'
+				);
+			}
+			$GUI->konvertierung_origin = $konvertierung_origin;
+		}
+
+		return array(
+			'success' => true,
+			'msg' => 'Wähle einen Plan aus, der ersetzt werden soll.'
+		);
+	};
+
+	$GUI->xplankonverter_replace_plan = function($konvertierung_id_origin, $konvertierung_id_new) use ($GUI) {
+		global $admin_stellen;
+		$msg = '';
+		if (empty($konvertierung_id_new)) {
+			return array(
+				'success' => false,
+				'msg' => 'Es wurde kein Wert in konvertierung_id_new für die Ersetzung übergeben!'
+			);
+		}
+		$konvertierung_new = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id_new);
+		if ($konvertierung_new->get_id() == '') {
+			return array(
+				'success' => false,
+				'msg' => 'Die Konvertierung mit id: ' . $konvertierung_id_new . ', die den alten Plan erstetzen soll, konnte nicht gefunden werden.'
+			);
+		}
+		$GUI->konvertierung_new = $konvertierung_new;
+
+		$konvertierung_origin = new Konvertierung($GUI, $konvertierung_new->get('planart'));
+		if ($konvertierung_id_origin == '') {
+			$msg .= 'Es wurde keine Konvertierung-ID des zu ersetzenden Planes übergeben.';
+		}
+		else {
+			$konvertierung_origin = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id_origin);
+			if ($konvertierung_origin->get_id() == '') {
+				$msg .= 'Zur übergebenen id: ' . $konvertierung_id_origin . ' konnte keine Konvertierung gefunden werden.';
+			}
+		}
+		if ($konvertierung_origin->get_id() == '' AND $konvertierung_new->get('ersetzt_konvertierung_id')) {
+			$konvertierung_origin = Konvertierung::find_by_id($GUI, 'id', $konvertierung_new->get('ersetzt_konvertierung_id'));
+		}
+
+		if ($konvertierung_origin->get_id() == '') {
+			return array(
+				'success' => false,
+				'msg' => $msg . ' Der zu ersetzende Plan konnte nicht gefunden werden!'
+			);
+		}
+		$GUI->konvertierung_origin = $konvertierung_origin;
+
+		if (!in_array($GUI->Stelle->id, $admin_stellen) && !isInStelleAllowed($GUI->Stelle, $konvertierung_origin->get('stelle_id'))) {
+			return array(
+				'success' => false,
+				'msg' => "Der Zugriff auf den Anwendungsfall ist nicht erlaubt.<br>
+				Die Konvertierung mit der ID={$konvertierung_origin->get_id()} gehört zur Stelle ID= {$konvertierung_origin->get('stelle_id')}<br>
+				Sie befinden sich aber in Stelle ID= {$GUI->Stelle->id}<br>
+				Melden Sie sich mit einem anderen Benutzer an."
+			);
+		}
+
+		// Neuen Plan veröffentlichen
+		$konvertierung_new->update_attr("veroeffentlichungsdatum = '" . $konvertierung_origin->get('veroeffentlichungsdatum') . "'");
+		$konvertierung_origin->destroy();
+		return array(
+			'success' => true,
+			'msg' => 'Alten Plan erfolgreich durch den neuen ersetzt.'
+		);
+	};
+
 	$GUI->xplankonverter_create_plaene = function() use ($GUI) {
 		# Anlegen von Plan und Bereich der Zusammenzeichnung
-		$result = $GUI->konvertierung->create_plaene_from_gmlas('xplan_gmlas_tmp_' . $GUI->user->id, $GUI->plan_class, $GUI->konvertierung->get_id(), true);
+		$result = $GUI->konvertierung->create_plaene_from_gmlas('xplan_gmlas_tmp_' . $GUI->user->id, $GUI->plan_class, $GUI->konvertierung->get_id(), true, true);
 		if (!$result['success']) {
 			$GUI->konvertierung->set('error_id', 3);
 			$GUI->konvertierung->update();
@@ -585,7 +705,8 @@
 				$srcfile = $GUI->konvertierung->get_file_path('uploaded_xplan_gml') . $referenzfile;
 				$dstfile = SHAPEPATH . 'xplankonverter/plaene/' . $referenzfile;
 				if (!file_exists($srcfile)) {
-					send_error('Die in der externen Referenz bezeichnete Datei ' . $referenzfile . ' befand sich nicht in der hochgeladenen ZIP-Datei.', 'Planerzeugung abgebrochen');
+					$files = implode(', ', array_map('basename', array_filter(glob($GUI->konvertierung->get_file_path('uploaded_xplan_gml') . '/*'), 'is_file')));
+					send_error('Die in der externen Referenz bezeichnete Datei ' . $referenzfile . ' befand sich nicht in der hochgeladenen ZIP-Datei. Enthalten sind die folgenden: ' . $files . ' Passen Sie die Dateinamen ggf. an oder fügen Sie fehlende in der ZIP-Datei hinzu.', 'Planerzeugung abgebrochen');
 					exit;
 				}
 				rename($srcfile, $dstfile);
@@ -994,25 +1115,21 @@
 			$GUI->konvertierung->reset_mapping();
 			$GUI->konvertierung->mapping();
 			#$GUI->konvertierung->set_historie();
-			$GUI->konvertierung->set_status(
-				($GUI->konvertierung->validierung_erfolgreich() ? 'Konvertierung abgeschlossen' : 'Konvertierung abgebrochen')
-			);
+			// ToDo pk: Nicht nur prüfen ob validierung erfolgreich, sondern auch entsprechenden Status in import_job und uploads setzen
+			if ($GUI->konvertierung->validierung_erfolgreich()) {
+				$GUI->konvertierung->set_status('Konvertierung abgeschlossen');
+			}
+			else {
+				$GUI->konvertierung->set_status('Konvertierung abgebrochen');
+				if ($GUI->formvars['digital_mv'] AND $GUI->upload_file != '') {
+					return array(
+						'success' => false,
+						'msg' => 'Bei der Konvertierung ist mindestens ein Fehler aufgetreten. Siehe Validierungsergebnisse der Konvertierung.'
+					);
+				}
+			}
+
 			$GUI->xplan_layers = $GUI->xplankonverter_get_xplan_layers($GUI->formvars['planart']);
-			// $result = $GUI->konvertierung->create_themenauswahl($GUI->xplan_layers);
-			// if (!$result['success']) {
-			// 	if ($output) {
-			// 		# Validierungsergebnisse anzeigen.
-			// 		$GUI->main = '../../plugins/xplankonverter/view/validierungsergebnisse.php';
-			// 		$GUI->Fehlermeldung = $result['msg'];
-			// 		$GUI->data = array(
-			// 			'success' => false,
-			// 			'msg' => $GUI->Fehlermeldung
-			// 		);
-			// 		$GUI->output();
-			// 		return false;
-			// 	}
-			// 	return $result;
-			// }
 			$result = $GUI->konvertierung->create_layer_collection($GUI->xplan_layers);
 			if (!$result['success']) {
 				if ($output) {

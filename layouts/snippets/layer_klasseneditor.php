@@ -26,6 +26,46 @@
 		message([{ type: 'info', msg: ' '}]);
 		ahah('index.php', 'go=checkClassCompleteness&layer_id=' + document.GUI.selected_layer_id.value, new Array(document.getElementById('messages').childNodes[1].childNodes[1]), new Array("sethtml"));
 	}
+
+	function selectall(checkbox) {
+    const checkboxes = document.querySelectorAll('[name^="class_id["]');
+  	// Wenn mindestens eine Checkbox unchecked ist → alle checken,
+    // ansonsten alle unchecken.
+  	const checked = [...checkboxes].some(checkbox => !checkbox.checked);
+
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = checked;
+    });
+		checkbox.checked = checked;
+	}
+
+	function delete_selected() {
+		check = confirm('Wollen Sie die ausgewählten Klassen wirklich löschen?');
+		if (check == true) {
+			document.GUI.go.value = 'Klasseneditor_Klasse_Löschen';
+			document.GUI.submit();
+		}
+	}
+
+	function collapse_classes() {
+		const collapsed = document.getElementById('classes_collapse').checked;
+		const trs = document.querySelectorAll('.listen-tr');
+    trs.forEach(tr => {
+      tr.classList.toggle('class_collapsed', collapsed);
+    });
+	}
+
+	function expand_classes(tr) {
+		const collapsed = document.getElementById('classes_collapse').checked;
+		if (!collapsed || event.target.closest('td') !== event.target) {
+			return;
+		}
+    const tbody = tr.parentElement;
+    tbody.querySelectorAll(':scope > tr').forEach(row => {
+      row.classList.toggle('class_collapsed');
+    });
+	}
+
 	
 </script>
 
@@ -58,6 +98,93 @@
 	.navigation-selected div{
 		color: #111;
 	}
+
+
+	#layer_klasseneditor>tbody>tr>td {
+    border-top: 1px solid #ccc;
+    border-bottom: 1px solid #ccc;
+	}
+
+	#layer_klasseneditor>tbody>tr>td:nth-child(n+7) {
+			border-left: 1px solid #ccc;
+	}
+
+	#layer_klasseneditor>tbody>tr>td:last-child {
+			border-right: 1px solid #ccc;
+	}
+
+
+	/* Grundzustand und Animation */
+	.listen-tr,
+	.listen-tr * {
+		transition:
+        padding 0.3s ease,
+        height 0.3s ease,
+        line-height 0.3s ease,
+        font-size 0.3s ease,
+        opacity 0.5s ease;
+	}
+
+
+	/* Eingeklappte Elemente */
+	.class_collapsed:not(:first-child) td,
+	.class_collapsed:not(:first-child) input,
+	.class_collapsed:not(:first-child) i,
+	.class_collapsed textarea,
+	.class_collapsed table,
+	.class_collapsed img,
+	.class_collapsed:first-child>td:not(.classification_td) input {
+		height: 0 !important;
+		min-height: 0 !important;
+		padding: 0 !important;
+		margin: 0 !important;
+		border-width: 0 !important;
+		line-height: 0 !important;
+	}
+
+
+	.class_collapsed:first-child>td {
+    border-top: 1px solid #adadad !important;
+	}
+
+	.class_collapsed:first-child>td {
+			border-bottom: 1px solid #adadad !important;
+	}
+
+	.class_collapsed>td:first-child {
+			border-left: 1px solid #adadad !important;
+	}
+
+	.class_collapsed>td:last-child {
+			border-right: 1px solid #adadad !important;
+	}
+
+	.class_collapsed>td {
+			border-left: none !important;
+			border-right: none !important;
+	}
+
+
+	/* Schriftgröße */
+	.class_collapsed:not(:first-child) input, 
+	.class_collapsed:not(:first-child) td, 
+	.class_collapsed:not(:first-child) a {
+		font-size: 0 !important;
+	}
+
+	/* Schnelles Ausblenden */
+	.class_collapsed:not(:first-child),
+	.class_collapsed:first-child td:not(.classification_td)>* {
+		opacity: 0;
+    transition: opacity 0.1s ease;
+	}
+
+	/* Innere Tabellen */
+	.class_collapsed table {
+		border-spacing: 0;
+	}
+
+
 </style>
 
 <table>
@@ -101,70 +228,83 @@
 			</table>
 		</td>
 	</tr>
+	<?	if ($this->classes[0]['classification'] != '') { ?>
+	<tr>
+		<td align="right" valign="bottom" style="height: 30px"><input type="checkbox" id="classes_collapse" onchange="collapse_classes()"><label for="classes_collapse">Klassen zusammenfassen</label></td>
+	</tr>
+	<? } ?>
 	<tr>
 		<td align="center" style="padding-top: 10px;">
-		<table id="layer_klasseneditor" border="0" cellspacing="0" cellpadding="3" style="background-color: #f8f8f9; width: 100%; border:1px solid <?php echo BG_DEFAULT ?>">
-			<tr>
-			<td style="border-bottom:1px solid #C3C7C3"></td>		
-				<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strID; ?></td>
-				<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass; ?></td><?
-				foreach($supportedLanguages as $language){
-					if ($language != 'german') { ?>
-						<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass.' '.$language; ?></td><?
-					}
-				} ?>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strExpression; ?></td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strText; ?></td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strClassification; ?>&nbsp;
-				<span data-tooltip="Für einen Layer lassen sich verschiedene Klassifizierungen erstellen. Klassen mit dem gleichen Eintrag im Klassen-Feld 'Klassifizierung' gehören zu einer Klassifizierung. Welche Klassifizierung in einem Layer verwendet wird, wird über das Layer-Feld 'Klassifizierung' festgelegt."></span>
-				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strLegendGraphic; ?>&nbsp;
-				<span data-tooltip="Wird hier der Name einer Grafikdatei aus dem Ordner custom/graphics angegeben, wird diese Grafik an Stelle der vom MapServer erzeugten Grafik in der Legende angezeigt. Außerdem kann hier die Höhe und Breite der Legendengrafik angegeben werden."></span>
-				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strOrder; ?>&nbsp;
-					<span style="--left: -400px" data-tooltip="Hier kann die Klassifizierungsreihenfolge in der Karte und optional eine abweichende Reihenfolge für die Legende festgelegt werden. Die Klassifizierungsreihenfolge ist die Reihenfolge, in der der Mapserver für ein Objekt überprüft, in welche Klasse es fällt. Es ist keine Zeichenreihenfolge. Um zu bestimmen, in welcher Reihenfolge Objekte in der Karte gezeichnet werden, muss im Data-Feld ein ORDER BY-Ausdruck verwendet werden."></span>
-				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><i style="padding: 6px" class="fa fa-trash" aria-hidden="true"></i></td>
-	<!--			<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">ändern</td>	-->
-			</tr>
+		<table id="layer_klasseneditor" border="0" cellspacing="0" cellpadding="3" style="min-width: 1310px; background-color: #f8f8f9; width: 100%; border:1px solid <?php echo BG_DEFAULT ?>">
+			<tbody>
+				<tr>
+					<td style="border-bottom:1px solid #C3C7C3"></td>
+					<td style="border-bottom:1px solid #C3C7C3"></td>
+					<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strID; ?></td>
+					<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass; ?></td><?
+					foreach($supportedLanguages as $language){
+						if ($language != 'german') { ?>
+							<td style="border-bottom:1px solid #C3C7C3">&nbsp;<?php echo $strClass.' '.$language; ?></td><?
+						}
+					} ?>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strExpression; ?></td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strText; ?></td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strClassification; ?>&nbsp;
+					<span data-tooltip="Für einen Layer lassen sich verschiedene Klassifizierungen erstellen. Klassen mit dem gleichen Eintrag im Klassen-Feld 'Klassifizierung' gehören zu einer Klassifizierung. Welche Klassifizierung in einem Layer verwendet wird, wird über das Layer-Feld 'Klassifizierung' festgelegt."></span>
+					</td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><?php echo $strLegendGraphic; ?>&nbsp;
+					<span data-tooltip="Wird hier der Name einer Grafikdatei aus dem Ordner custom/graphics angegeben, wird diese Grafik an Stelle der vom MapServer erzeugten Grafik in der Legende angezeigt. Außerdem kann hier die Höhe und Breite der Legendengrafik angegeben werden."></span>
+					</td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3; width: 100px"><?php echo $strOrder; ?>&nbsp;
+						<span style="--left: -400px" data-tooltip="Hier kann die Klassifizierungsreihenfolge in der Karte und optional eine abweichende Reihenfolge für die Legende festgelegt werden. Die Klassifizierungsreihenfolge ist die Reihenfolge, in der der Mapserver für ein Objekt überprüft, in welche Klasse es fällt. Es ist keine Zeichenreihenfolge. Um zu bestimmen, in welcher Reihenfolge Objekte in der Karte gezeichnet werden, muss im Data-Feld ein ORDER BY-Ausdruck verwendet werden."></span>
+					</td>
+					<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3"><i style="padding: 6px" class="fa fa-trash" aria-hidden="true"></i></td>
+		<!--			<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">ändern</td>	-->
+				</tr>
+				</tbody>
 			<?
-			$last_classification = $this->classes[0]['classification'];
+			$last_classification = '';
+			$tr_color = 'gainsboro';
 			for($i = 0; $i < count($this->classes); $i++){
 				if($this->classes[$i]['classification'] != $last_classification){
 					$last_classification = $this->classes[$i]['classification'];
 					if($tr_color == 'gainsboro')$tr_color = '';
 					else $tr_color = 'gainsboro';
+					echo '<tbody>';
 				}
 				echo '
-			<tr style="background-color:'.$tr_color.'">
-				<td style="border-bottom:1px solid #C3C7C3">
+			<tr class="listen-tr" style="background-color:'.$tr_color.'" onclick="expand_classes(this);">
+				<td >
+					<input type="checkbox" name="class_id['.$this->classes[$i]['class_id'].']" value="'.$this->classes[$i]['class_id'].'">
+				</td>
+				<td >
 					<a href="index.php?go=Style_Label_Editor&selected_layer_id=' . $this->formvars['selected_layer_id'] . '&csrf_token=' . $_SESSION['csrf_token'] . '&class_id=' . $this->classes[$i]['class_id'] . '">
 						<img src="' . TEMPPATH_REL . $this->getlegendimage($this->layerdata, $this->classes[$i], NULL) . '">
 					</a>
 				</td>
-				<td style="border-bottom:1px solid #C3C7C3">
+				<td >
 					<input type="text" size="6" name="new_class_id['.$this->classes[$i]['class_id'].']" value="'.$this->classes[$i]['class_id'].'">					
 				</td>'; ?>
-				<td style="border-bottom:1px solid #C3C7C3">
+				<td >
 					<textarea rows="1" cols="12" style="min-width: 128px; width: 100%" name="name[<?php echo $this->classes[$i]['class_id']; ?>]"><?php echo $this->classes[$i]['name']; ?></textarea>
 				</td><?php
 				foreach ($supportedLanguages as $language) {
 					if ($language != 'german') { ?>
-						<td style="border-bottom:1px solid #C3C7C3">
+						<td >
 							<input size="12" type="text" name="name_<?php echo $language; ?>[<?php echo $this->classes[$i]['class_id']; ?>]" value="<?php echo $this->classes[$i]['Name_' . $language]; ?>">
 						</td><?php
 					}
 				} ?>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">
+				<td >
 					<textarea name="expression[<?php echo $this->classes[$i]['class_id']; ?>]" cols="28" rows="3" style="min-width: 196px; width: 100%"><?php echo $this->classes[$i]['expression']; ?></textarea>
 				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">
+				<td >
 					<textarea name="text[<?php echo $this->classes[$i]['class_id']; ?>]" cols="18" rows="3"><?php echo $this->classes[$i]['text']; ?></textarea>
 				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">
+				<td class="classification_td" >
 					<input type="text" name="classification[<?php echo $this->classes[$i]['class_id']; ?>]" size="18" value="<?php echo $this->classes[$i]['classification']; ?>">
 				</td>
-				<td style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">
+				<td >
 					<table cellpadding="0" cellspacing="2">
 						<tr>
 							<td colspan="4">
@@ -188,7 +328,7 @@
 						</tr>
 					</table>
 				</td>
-				<td align="left" style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">
+				<td align="left" >
 					<table cellpadding="0" cellspacing="2">
 						<tr>
 							<td>
@@ -207,7 +347,7 @@
 						</tr>
 					</table>
 				</td>				
-				<td align="center" style="border-left:1px solid #C3C7C3; border-bottom:1px solid #C3C7C3">
+				<td align="center" >
 					<? if($this->layerdata['editable']){ ?>
 					<a href="javascript:Bestaetigung('index.php?go=Klasseneditor_Klasse_Löschen&class_id=<?php echo $this->classes[$i]['class_id']; ?>&selected_layer_id=<?php echo $this->formvars['selected_layer_id']; ?>&csrf_token=<? echo $_SESSION['csrf_token']; ?>',	'<?php echo $this->strDeleteWarningMessage; ?>');" title="<? echo $this->strDelete; ?>">
 						<i style="padding: 6px" class="fa fa-trash" aria-hidden="true"></i>
@@ -215,20 +355,31 @@
 					<? } ?>
 				</td>
 			</tr><?php
+
+				if ($this->classes[$i]['classification'] != $this->classes[$i+1]['classification']){
+					echo '</tbody>';
+				}
+
 			}
 			if($this->layerdata['editable']){
 			?>
 			<tr>
-				<td style="border-bottom:1px solid #C3C7C3" colspan="10">					
-					<a style="float: left;" href="index.php?go=Klasseneditor_Klasse_Hinzufügen&selected_layer_id=<? echo $this->formvars['selected_layer_id'] ?>&csrf_token=<? echo $_SESSION['csrf_token']; ?>" title="<? echo $strAddClass; ?>">
+				<td  colspan="10">
+					<input type="checkbox" style="vertical-align: center" onclick="selectall(this);">
+					<a href="index.php?go=Klasseneditor_Klasse_Hinzufügen&selected_layer_id=<? echo $this->formvars['selected_layer_id'] ?>&csrf_token=<? echo $_SESSION['csrf_token']; ?>" title="<? echo $strAddClass; ?>">
 						<i style="padding: 6px" class="fa fa-plus buttonlink" aria-hidden="true"></i>
 					</a>
 					<a href="javascript:void(0);" onclick="toggleAutoClassForm();" class="buttonlink" style="margin-left: 10px; padding: 6px; line-height: 13px;" title="<? echo $strAddAutoClasses; ?>">AUTO</a>
 					<a href="javascript:void(0);" onclick="checkClassCompleteness();" class="buttonlink" style="margin-left: 10px; padding: 6px; line-height: 13px;" title="<? echo $strCheckClassCompleteness; ?>">Check</a>
 				</td>
+				<td colspan="2" align="right">
+					<a href="javascript:void(0);" onclick="delete_selected();" title="<? echo $this->strDelete; ?>">
+						<i style="padding: 6px" class="fa fa-trash" aria-hidden="true"></i>
+					</a>
+				</td>
 			</tr>
 			<tr id="autoClassForm" style="display:none">
-				<td style="border-bottom:1px solid #C3C7C3" colspan="10">
+				<td  colspan="10">
 					<div>
 						<table>
 							<tr>

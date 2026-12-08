@@ -80,7 +80,6 @@ class pgdatabase {
 	* @return boolean, True if success or set an error message in $this->err_msg and return false when fail to find the credentials or open the connection
 	*/
   function open($connection_id = 0, $flag = NULL) {
-		$this->debug->write("Open Database connection with connection_id: " . $connection_id, 4);
 		$this->connection_id = $connection_id;
 		$connection_string = $this->get_connection_string();
 		try {
@@ -904,9 +903,11 @@ SELECT EXISTS (
 )";
 		#echo '<br>' . $sql;
 		$ret = $this->execSQL($sql, 4, 0);
-		if($ret[0]==0) {
+		if ($ret[0] == 0) {
 			$row = pg_fetch_row($ret[1]);
-			if ($row[0] == 't') $table_exists = true;
+			if ($row[0] == 't') {
+				$table_exists = true;
+			}
 		}
 		return $table_exists;
 	}
@@ -1050,6 +1051,15 @@ FROM
 			if (count($prepared_params) > 0) {
 				$query_id = 'query_' . rand();
 				$query = pg_prepare($this->dbConn, $query_id, $sql);
+				if ($query === false) {
+					$this->error = true;
+    			return array(
+						0 => false,
+						'success' => false,
+						'sql' => $sql,
+						'msg' => 'PREPARE fehlgeschlagen: ' . pg_last_error($this->dbConn) . ' sql:<br>' . $sql
+					);
+				}
 				$query = pg_execute($this->dbConn, $query_id, $prepared_params);
 			}
 			else {
@@ -1172,7 +1182,7 @@ FROM
 					exit;
 				}
 				# gebe Fehlermeldung aus.
-				$err_msg = 'Fehler bei der Abfrage der PostgreSQL-Datenbank:' . $sql;
+				$err_msg = 'Fehler bei der Abfrage der PostgreSQL-Datenbank:' . (count($prepared_params) > 0 ? $this->get_prepared_sql($sql, $prepared_params) : $sql);
 				if ($this->gui) {
 					$ret[1] = $ret['msg'] = sql_err_msg($err_msg, $sql, $ret['msg'], 'error_div_' . rand(1, 99999));
 					$this->gui->add_message($ret['type'], $ret['msg']);
@@ -1189,10 +1199,25 @@ FROM
 	}
 
 	function get_prepared_sql($sql, $params) {
-		foreach ($params as $i => $param) {
-			$sql = str_replace('$' . ($i + 1), $param, $sql);
-		}
-		return $sql;
+    for ($i = count($params); $i >= 1; $i--) {
+        $value = $params[$i - 1];
+
+        if ($value === null) {
+            $replacement = 'NULL';
+        }
+        elseif (is_bool($value)) {
+            $replacement = $value ? 'TRUE' : 'FALSE';
+        }
+        elseif (is_int($value) || is_float($value)) {
+            $replacement = (string) $value;
+        }
+        else {
+            $replacement = "'" . pg_escape_string($this->dbConn, $value) . "'";
+        }
+
+        $sql = str_replace('$' . $i, $replacement, $sql);
+    }
+    return $sql;
 	}
 
 	function build_temporal_filter($tablenames){
@@ -1910,7 +1935,12 @@ FROM
 		if ($buchungsstelle!='') {
       $sql.=" AND s.gml_id='".$buchungsstelle."'";
     }		
-		if(!$without_temporal_filter) $sql.= $this->build_temporal_filter(array('f', 's', 'g', 'gem'));
+		if (!$without_temporal_filter) {
+			$sql.= $this->build_temporal_filter(array('f', 's', 'g', 'gem'));
+			if ($FlurstKennz == '') {
+				$sql.= $this->build_temporal_filter(array('b'));
+			}
+		}
     $sql.=" ORDER BY g.bezirk,g.buchungsblattnummermitbuchstabenerweiterung,ltrim(s.laufendenummer, '~>a')::integer,f.flurstueckskennzeichen";
 		#echo '<br>getBuchungenFromGrundbuch: ' . $sql;
     $ret=$this->execSQL($sql, 4, 0);

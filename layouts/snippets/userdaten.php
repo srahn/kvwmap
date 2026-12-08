@@ -120,9 +120,9 @@
 						} ?>
 						<tr class="listen-tr <? if ($this->userdaten[$i]['archived']) {echo ' archived" style="display: none';} ?>">
 							<td>&nbsp;</td>
-							<td><?php echo $this->userdaten[$i]['id']; ?>&nbsp;&nbsp;</td>
+							<td class="_id"><?php echo $this->userdaten[$i]['id']; ?>&nbsp;&nbsp;</td>
 							<td>
-								<a href="index.php?go=Benutzerdaten_Formular&selected_user_id=<?php echo $this->userdaten[$i]['id']; ?>&csrf_token=<? echo $_SESSION['csrf_token']; ?>" title="<?php echo $this->strChange; ?>"><?
+								<a class="_name" href="index.php?go=Benutzerdaten_Formular&selected_user_id=<?php echo $this->userdaten[$i]['id']; ?>&csrf_token=<? echo $_SESSION['csrf_token']; ?>" title="<?php echo $this->strChange; ?>"><?
 									echo $this->userdaten[$i]['namenszusatz'].' '; ?><?php echo $this->userdaten[$i]['name']; ?>,&nbsp;<?php echo $this->userdaten[$i]['vorname']; ?>
 								</a>
 							</td>

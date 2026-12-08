@@ -1,5 +1,25 @@
 <?
 
+function getMapServerVersion() {
+	if (function_exists('msGetVersionInt')) {
+		$version = msGetVersionInt();
+	} 
+	elseif (function_exists('ms_GetVersionInt')) {
+		$version = ms_GetVersionInt();
+	} 
+	else {
+		return 0;
+	}
+	$major = intdiv($version, 10000);
+	$minor = intdiv($version % 10000, 100);
+	$patch = $version % 100;
+	return (int)($major . $minor . $patch);
+}
+
+if (!defined('MAPSERVERVERSION')) {
+	define('MAPSERVERVERSION', getMapServerVersion());
+}
+
 /**
 * Function returns a readable message of sql errors optionally with word $find replaced by asterists *****
 */
@@ -95,7 +115,7 @@ function mapserverExp2SQL($exp, $classitem) {
 	if (strpos($exp, ' IN ') != false) {
 		$array = get_first_word_after($exp, ' IN');
 		$exp = str_replace(' IN ', '::text = ANY(ARRAY[', $exp);
-		$exp = str_replace($array, $array . '])', $exp);
+		$exp = str_replace($array, $array . ']::text[])', $exp);
 	}
 	if ($exp != '' AND substr($exp, 0, 1) != '(' AND $classitem != '') { # Classitem davor setzen
 		if (strpos($exp, '/') === 0) { # regex
@@ -2052,7 +2072,7 @@ class db_mapObj{
 			"
 		);
 
-		if ($attributenames != NULL) {
+		if ($attributenames[0] != '') {
 			$einschr = " AND a.name IN ('" . implode("', '", $attributenames) . "')";
 		}
 
@@ -2199,7 +2219,7 @@ class db_mapObj{
 				}
 				else {
 					$type = $attributes['type'][$i];
-					$default = '(' . $attributes['default'][$i] . ')::' . $type;
+					$default = '(select ' . $attributes['default'][$i] . ')::' . $type;
 				}
 				$ret1 = $layerdb->execSQL('SELECT ' . $default, 4, 0);
 				if ($ret1[0] == 0) {
@@ -2337,7 +2357,7 @@ class db_mapObj{
 								}
 								# --------- weitere Optionen -----------
 								if ($attributes['subform_layer_id'][$i] != '' AND $layer['oid'] != '') {
-									 # auch die oid abfragen
+									# auch die oid abfragen
 									if (preg_match('/(\w+)\.\w+\s+as\s+value\b/i', $optionen[0], $matches)) {
     								$alias = $matches[1];
 									}
@@ -2386,6 +2406,7 @@ class db_mapObj{
 														if (is_array($query_result[$k][$attributename])) {
 															$query_result[$k][$attributename] = implode("','", $query_result[$k][$attributename]);
 														}
+														$options = str_replace('!= <requires>' . $attributename.'</requires>',	" NOT IN ('" . $query_result[$k][$attributename] . "')", $options);
 														$options = str_replace('= <requires>' . $attributename.'</requires>',	" IN ('" . $query_result[$k][$attributename] . "')", $options);
 														$options = str_replace('<requires>'.$attributename.'</requires>', "'".$query_result[$k][$attributename]."'", $options);	# fallback
 													}
@@ -2624,40 +2645,62 @@ class db_mapObj{
 
 					# eingebettete SubFormulare mit Primärschlüssel(n)
 					case 'SubFormEmbeddedPK' : {
-						if ($attributes['options'][$i] != '') {
+						$opt = [];
+						if ($attributes['options_struct'][$i] != null) {
+							$opt = $attributes['options_struct'][$i];
+							$opt['subform_layer_id'] = $array['ref_layer_id'];
+							unset($opt['ref_layer_id']);
+							foreach ($opt['ref_keys'] AS $keys) {
+								$opt['subform_pkeys'][] = $keys['pkey'] . (array_key_exists('fkey', $keys) ? ':' . $keys['fkey'] : '');
+							}
+							unset($opt['ref_keys']);
+							$opt['preview_attribute'] = $opt['vorschau'];
+							unset($opt['vorschaue']);
+						}
+						elseif ($attributes['options'][$i] != '') {
 							$options = explode(';', $attributes['options'][$i]);	# layer_id,pkey1,pkey2,preview_attribute; weitere Optionen // get_options
 							$subform = explode(',', $options[0]);
-							$attributes['subform_layer_id'][$i] = $subform[0];
-							$layer = $this->get_used_Layer($attributes['subform_layer_id'][$i]);
-							$attributes['subform_layer_privileg'][$i] = $layer['privileg'];
-							for($k = 1; $k < count($subform)-1; $k++) {
-								$attributes['subform_pkeys'][$i][] = $subform[$k];
+							$opt['subform_layer_id'] = $subform[0];
+							for ($k = 1; $k < count($subform)-1; $k++) {
+								$opt['subform_pkeys'][] = $subform[$k];
 							}
-							$attributes['preview_attribute'][$i] = $subform[$k];
+							$opt['preview_attribute'] = $subform[$k];
 							if ($options[1] != '') {
-								$further_options = explode(' ', $options[1]);		 # die weiteren Optionen exploden (opt1 opt2 opt3)
-								for($k = 0; $k < count($further_options); $k++) {
+								$further_options = explode(' ', $options[1]);				# die weiteren Optionen exploden (opt1 opt2 opt3)
+								for ($k = 0; $k < count($further_options); $k++) {
 									switch ($further_options[$k]) {
 										case 'no_new_window': {
-											$attributes['no_new_window'][$i] = true;
+											$opt['no_new_window'] = true;
 										} break;
-										case 'embedded': {														# Subformular soll embedded angezeigt werden
-											$attributes['embedded'][$i] = true;
+										case 'embedded': {															# Subformular soll embedded angezeigt werden
+											$opt['embedded'] = true;
 										} break;
-										case 'list_edit': {														# nur Listen-Editier-Modus
-											$attributes['list_edit'][$i] = true;
+										case 'list_edit': {															# nur Listen-Editier-Modus
+											$opt['list_edit'] = true;
 										} break;
-										case 'reload': {														# die komplette Sachdatenanzeige soll neu geladen werden
-											$attributes['reload'][$i] = true;
+										case 'ref_edit': {															# die Referenzen sind direkt im SubForm editierbar
+											$opt['ref_edit'] = true;
 										} break;
-										case 'no_subform_reload': {														# die SubForm-Liste soll nicht neu geladen werden
-											$attributes['no_subform_reload'][$i] = true;
+										case 'reload': {																# die komplette Sachdatenanzeige soll neu geladen werden
+											$opt['reload'] = true;
+										} break;
+										case 'no_subform_reload': {											# die SubForm-Liste soll nicht neu geladen werden
+											$opt['no_subform_reload'] = true;
 										} break;										
 										case 'show_count': {														# die Anzahl der Subform-Datensätze anzeigen
-											$attributes['show_count'][$i] = true;
+											$opt['show_count'] = true;
 										} break;										
 									}
 								}
+							}
+						}
+						// Die Optionen dem Attributes Array zuordnen
+						foreach ($opt as $key => $value) {
+							$attributes[$key][$i] = $value;
+							if ($key === 'subform_layer_id') {
+								exit;
+								$layer = $this->get_used_Layer($value);
+								$attributes['subform_layer_privileg'][$i] = $layer['privileg'];
 							}
 						}
 					} break;

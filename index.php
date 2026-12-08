@@ -10,7 +10,7 @@ if (isset($argv)) {
 		$_REQUEST[$key] = $val;
 	}
 }
-
+date_default_timezone_set('Europe/Berlin');
 # Error Handling for Exceptions
 register_shutdown_function(function () {
 	global $errors;
@@ -99,9 +99,14 @@ if (!defined('EPSGCODE_ALKIS')) {
 
 include(CLASSPATH . 'log.php');
 
-if (DEBUG_LEVEL > 0) {
-	$debug = new Debugger(DEBUGFILE);	# öffnen der Debug-log-datei
-}
+// if (array_key_exists('show_debugfile', $_REQUEST) AND $_REQUEST['show_debugfile'] != '') {
+// 	if (isset($_SESSION) AND array_key_exists('login_name', $_SESSION) AND $_SESSION['login_name'] === 'pkorduan') {
+// 		include(LOGPATH . (dirname(DEBUGFILE) != '.' ? dirname(DEBUGFILE) . '/' : '') . (array_key_exists('login_name', $_SESSION) ? $_SESSION['login_name'] : '') . basename(DEBUGFILE));
+// 		exit;
+// 	}
+// }
+
+$debug = new Debugger(DEBUGFILE);
 
 # Öffnen der Log-Dateien. Derzeit werden in den Log-Dateien nur die SQL-Statements gespeichert, die über execSQL ausgeführt werden.
 if (LOG_LEVEL > 0) {
@@ -194,7 +199,6 @@ $non_spatial_cases = array('get_select_list');		// für non-spatial cases wird i
 $spatial_cases = array('navMap_ajax', 'getMap', 'tooltip_query', 'get_group_legend');
 $fast_loading_cases = array_merge($spatial_cases, $non_spatial_cases);
 // $fast_loading_cases = array();
-$fast_loading_case = array();
 
 define('FAST_CASE', in_array($formvars['go'], $fast_loading_cases));
 
@@ -229,7 +233,7 @@ else {
 }
 include(WWWROOT . APPLVERSION . 'start.php');
 
-if ($GUI->formvars['go'] == '' AND $GUI->Stelle->start_page_params != '') {
+if ($GUI->formvars['go'] == '' AND $go == '' AND $GUI->Stelle->start_page_params != '') {
 	parse_str($GUI->Stelle->start_page_params, $params);
 	$GUI->formvars = array_merge($GUI->formvars, $params);
 	$GUI->formvars['csrf_token'] = $_SESSION['csrf_token'];
@@ -408,6 +412,11 @@ function go_switch($go, $exit = false) {
 			case 'getLayerOptions' : {
 				$GUI->sanitize(['layer_id' => 'int']);
 				$GUI->getLayerOptions();
+			} break;
+
+			case 'getCollectionLayerOptions' : {
+				$GUI->sanitize(['collection_layer_id' => 'text']);
+				$GUI->getCollectionLayerOptions();
 			} break;
 
 			// case 'getGroupOptions' : {
@@ -756,6 +765,10 @@ function go_switch($go, $exit = false) {
 			# Layer zu einer Gruppe abfragen
 			case 'getlayerfromgroup' : {
 				$GUI->getlayerfromgroup();
+			} break;
+
+			case 'get_all_labelitems' : {
+				$GUI->get_all_labelitems();
 			} break;
 
 			/**
@@ -1467,7 +1480,6 @@ function go_switch($go, $exit = false) {
 				$GUI->neuer_Layer_Datensatz_speichern();
 			} break;
 
-
 			case 'layer_charts_Anzeigen' : {
 				$GUI->checkCaseAllowed('Layereditor');
 				$GUI->sanitize([
@@ -1806,18 +1818,18 @@ function go_switch($go, $exit = false) {
 				$GUI->Layergruppe_Loeschen();
 			} break;
 
-			case 'collections_anzeigen' : {
-				$GUI->checkCaseAllowed('collections_anzeigen');
-				$GUI->collections_anzeigen();
+			case 'Collections_Anzeigen' : {
+				$GUI->checkCaseAllowed('Collections_Anzeigen');
+				$GUI->Collections_Anzeigen();
 			} break;
 
-			case 'collection_editor' : {
-				$GUI->checkCaseAllowed('collections_anzeigen');
-				$GUI->collection_editor();
+			case 'Collection_Formular' : {
+				$GUI->checkCaseAllowed('Collections_Anzeigen');
+				$GUI->Collection_Formular();
 			} break;
 
-			case 'collection_save' : {
-				$GUI->checkCaseAllowed('collections_anzeigen');
+			case 'Collection_Update' : {
+				$GUI->checkCaseAllowed('Collections_Anzeigen');
 				$GUI->sanitize([
 					'id' => 'int',
 					'group_id' => 'int',
@@ -1840,45 +1852,46 @@ function go_switch($go, $exit = false) {
 				else {
 					$collection = new Collection($GUI);
 				}
-				$result = $GUI->collection_save($collection);
+				$result = $GUI->Collection_Update($collection);
 				if ($result['success']) {
 					$GUI->add_message('notice', $result['msg']);
-					$GUI->collections_anzeigen();
+					$GUI->Collections_Anzeigen();
 				}
 				else {
 					$GUI->add_message('error', $result['err_msg']);
-					$GUI->collection_editor();
+					$GUI->Collection_Formular();
 				}
 			} break;
 
-			case 'collection_delete' : {
-				$GUI->checkCaseAllowed('collections_anzeigen');
-				$GUI->collection_delete();
+			case 'Collection_Delete' : {
+				$GUI->checkCaseAllowed('Collections_Anzeigen');
+				$GUI->Collection_Delete();
 			} break;
 
+			// Formular für neue Collection anzeigen
 			case 'Collection_Neu' : {
-				$GUI->checkCaseAllowed('collections_anzeigen');
+				$GUI->checkCaseAllowed('Collections_Anzeigen');
 				$GUI->collection_neu();
 			}
 			break;
 
 			case 'Collection_Anlegen' : {
-				$GUI->checkCaseAllowed('collections_anzeigen');
+				$GUI->checkCaseAllowed('Collections_Anzeigen');
 				include_once(CLASSPATH . 'LayerGroup.php');
 
 				if ($GUI->formvars['group_id'] == '') {
 					$GUI->add_message('Error', 'Es wurde keine Gruppe angegeben unter der die Collection eingebunden werden soll.');
-					$GUI->Collection_Neu(); break;
+					$GUI->collection_neu(); break;
 				}
 
 				if ($GUI->formvars['collection_layer_group_id'] == '') {
 					$GUI->add_message('Error', 'Es wurde keine Gruppe angegeben dessen Layer zur Collection gehören sollen.');
-					$GUI->Collection_Neu(); break;
+					$GUI->collection_neu(); break;
 				}
 
 				if ($GUI->formvars['filter'] == '') {
 					$GUI->add_message('Error', 'Es wurde kein Filterausdruck angegeben.');
-					$GUI->Collection_Neu(); break;
+					$GUI->collection_neu(); break;
 				}
 
 				$collection_group = LayerGroup::find_by_id($GUI, $GUI->formvars['group_id']);
@@ -1887,7 +1900,7 @@ function go_switch($go, $exit = false) {
 				$result = $collection_layer_group->get_layers_recursive($collection_layer_group->get_id());
 				if (!$result['success']) {
 					$GUI->add_message('Error', 'Fehler beim Abfragen der Layer, die zur Collection gehören sollen. ' . $result['msg']);
-					$GUI->Collection_Neu(); break;
+					$GUI->collection_neu(); break;
 				}
 				$layer = $result['layers'];
 
@@ -1895,7 +1908,7 @@ function go_switch($go, $exit = false) {
 					$result = $collection_layer_group->get_layers_with_content($layer, $GUI->formvars['filter']);
 					if (!$result['success']) {
 						$GUI->add_message('Error', 'Fehler beim Abfragen der Layer der Collection die Content haben. ' . $result['msg']);
-						$GUI->Collection_Neu(); break;
+						$GUI->collection_neu(); break;
 					}
 					$layer = $result['layers_with_content'];
 				}
@@ -1909,7 +1922,7 @@ function go_switch($go, $exit = false) {
 				);
 				if (!$result['success']) {
 					$GUI->add_message('Error', 'Fehler beim Anlegen der Collection.<br>Meldung: ' . $result['msg']);
-					$GUI->Collection_Neu(); break;
+					$GUI->collection_neu(); break;
 				}
 
 				$GUI->add_message('Notice', $result['msg']);
@@ -2311,6 +2324,17 @@ function go_switch($go, $exit = false) {
 				$GUI->zoom_to_max_layer_extent($GUI->formvars['layer_id']);
 				$currenttime=date('Y-m-d H:i:s',time());
 				$GUI->user->rolle->setConsumeActivity($currenttime,'getMap',$GUI->user->rolle->last_time_id);
+				$GUI->drawMap();
+				$GUI->saveMap('');
+				$GUI->legende = $GUI->create_dynamic_legend();
+				$GUI->output();
+			} break;
+
+			case "zoom_to_max_collection_layer_extent" : {
+				$GUI->loadMap('DataBase');
+				$GUI->zoom_to_max_collection_layer_extent($GUI->formvars['collection_layer_id']);
+				$currenttime = date('Y-m-d H:i:s',time());
+				$GUI->user->rolle->setConsumeActivity($currenttime, 'getMap', $GUI->user->rolle->last_time_id);
 				$GUI->drawMap();
 				$GUI->saveMap('');
 				$GUI->legende = $GUI->create_dynamic_legend();

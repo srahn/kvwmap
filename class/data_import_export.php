@@ -75,9 +75,20 @@ class data_import_export {
 			} break;
 			case 'xml' : case 'gml' : {
 				if (strpos($filename, 'shp.xml') === false) {
-					$layers = $this->ogr_get_layers($filename);
-					$this->unique_column = 'ogc_fid';
-					$custom_tables = $this->import_custom_file($filename, $layers, $user, $database, $schema, $table, $epsg, true, $adjustments);
+					if (strpos(file_get_contents($filename), 'http://www.adv-online.de/namespaces/adv/gid/7.1') !== false) {	# NAS
+						$contents = file_get_contents($filename);
+						$contents=str_replace('.xsd', '.xsd aaa.xsd', $contents);	# aaa.xsd ist für den NAS-Treiber nötig
+						file_put_contents($filename, $contents);
+						$options = '--config NAS_GFS_TEMPLATE ' . WWWROOT . APPLVERSION . '/plugins/alkis/config/alkis-schema.gfs';
+						$layers = $this->ogr_get_layers($filename, $options);
+						$this->unique_column = 'ogc_fid';
+						$custom_tables = $this->import_custom_file($filename, $layers, $user, $database, $schema, $table, $epsg, true, $adjustments, $options);
+					}
+					else {	# GML
+						$layers = $this->ogr_get_layers($filename);
+						$this->unique_column = 'ogc_fid';
+						$custom_tables = $this->import_custom_file($filename, $layers, $user, $database, $schema, $table, $epsg, true, $adjustments);
+					}
 				}
 			} break;
 			case 'kml' : case 'kmz' : {
@@ -110,13 +121,13 @@ class data_import_export {
 				$custom_tables = $this->import_custom_geotif($filename, $pgdatabase, $epsg);
 			} break;
 			case 'csv' : {
-				$formvars['file1'] = $filename;
+				$formvars['file1'] = basename($filename);
 				$formvars['delimiter'] = ';'; 
 				$epsg = -1;
-				$custom_tables = $this->import_custom_csv($formvars, $pgdatabase, true, false);
+				$custom_tables = $this->import_custom_csv($user, $formvars, $pgdatabase, true, false);
 			} break;	
 			case 'point' : {
-				$custom_tables = $this->import_custom_csv($formvars, $pgdatabase);
+				$custom_tables = $this->import_custom_csv($user, $formvars, $pgdatabase);
 			} break;
 		}
 		if ($custom_tables != NULL) {
@@ -380,7 +391,7 @@ class data_import_export {
 		}
 	}
 	
-	function import_custom_file($filename, $layers, $user, $database, $schema, $table, $epsg, $ask_epsg, $adjustments){
+	function import_custom_file($filename, $layers, $user, $database, $schema, $table, $epsg, $ask_epsg, $adjustments, $options = ''){
 		if(file_exists($filename)){
 			if($epsg == NULL AND $ask_epsg){
 				$this->ask_epsg = true;		# EPSG-Code nachfragen
@@ -388,7 +399,7 @@ class data_import_export {
 			}
 			foreach($layers as $layer) {
 				$table = 'a'.strtolower(sonderzeichen_umwandeln(substr(($layer ?: basename($filename)), 0, 30))). date("_Y_m_d_H_i_s", time());
-				$ret = $this->ogr2ogr_import($schema, $table, $epsg, $filename, $database, $layer, NULL, NULL, 'UTF-8');
+				$ret = $this->ogr2ogr_import($schema, $table, $epsg, $filename, $database, $layer, NULL, $options, 'UTF-8');
 				if ($ret !== 0) {
 					$custom_table['error'] = $layer . ': ' . $ret;
 					return array($custom_table);
@@ -614,9 +625,9 @@ class data_import_export {
 		if($_files['file1']['name']){
 			$user_upload_folder = UPLOADPATH.$user->id.'/';
 			@mkdir($user_upload_folder);
-			$this->pointfile = $user_upload_folder.$_files['file1']['name'];
-			if(move_uploaded_file($_files['file1']['tmp_name'], $this->pointfile)){
-				$rows = file($this->pointfile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+			$this->pointfile = $_files['file1']['name'];
+			if(move_uploaded_file($_files['file1']['tmp_name'], $user_upload_folder . $this->pointfile)){
+				$rows = file($user_upload_folder . $this->pointfile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
 				$delimiters = implode($this->delimiters);
 				while(count_or_0($this->delimiters) > 0 AND count_or_0($this->columns) < 2){
 					$this->delimiter = array_shift($this->delimiters);
@@ -625,16 +636,16 @@ class data_import_export {
 						$i++;
 					}
 					$this->columns = explode($this->delimiter, utf8_encode($rows[$i]));
-					echo '<br>';
 				}
 			}
 		}
 	}
 
-	function import_custom_csv($formvars, $pgdatabase, $headlines = NULL, $with_coords = true){
-		$encoding = $this->getEncoding($formvars['file1']);
-		$rows = file($formvars['file1'], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-		$tablename = 'a'.strtolower(sonderzeichen_umwandeln(substr(basename($formvars['file1']), 0, 15))). date("_Y_m_d_H_i_s", time());
+	function import_custom_csv($user, $formvars, $pgdatabase, $headlines = NULL, $with_coords = true){
+		$file = UPLOADPATH . $user->id . '/' . $formvars['file1'];
+		$encoding = $this->getEncoding($file);
+		$rows = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+		$tablename = 'a'.strtolower(sonderzeichen_umwandeln(substr(basename($file), 0, 15))). date("_Y_m_d_H_i_s", time());
 		$i = 0;
 		while (trim($rows[$i], $formvars['delimiter']."\n\r") == '') {	// Leerzeilen überspringen bis zur ersten Zeile mit Inhalt
 			$i++;
@@ -668,7 +679,7 @@ class data_import_export {
 		}
 		$sql = '
 			CREATE TABLE ' . CUSTOM_SHAPE_SCHEMA . '.' . $tablename  .' (
-				gid serial,
+				gid serial PRIMARY KEY,
 				"' . implode('" varchar, "', $table_columns) . "\" varchar
 			);
 			" . ($with_coords ? "
@@ -819,11 +830,11 @@ class data_import_export {
         // fclose($newsql);
       // }
 
-			if ($ret == '') {
+			if ($ret == 0) {
 				$table = $this->formvars['schema_name'] . "." . $this->formvars['table_name'];
 				$sql = "
 					SELECT
-						count(*)
+						count(*)s
 					FROM
 						" . $table . ";
 				";
@@ -981,6 +992,7 @@ class data_import_export {
 			. ' -lco GEOMETRY_NAME=the_geom'
 			. ' -lco launder=NO'
 			. ' -lco precision=NO'
+			. ' -nlt CONVERT_TO_LINEAR'
 			. (strpos($options, '-lco FID') === false ? ' -lco FID=' . $this->unique_column : '')
 			. ' -nln ' . $tablename
 			. ($multi ? ' -nlt PROMOTE_TO_MULTI' : '')
@@ -1074,8 +1086,8 @@ class data_import_export {
 		return $result;
 	}
 
-	function ogr_get_layers($importfile){
-		$result = $this->ogrinfo($importfile, ' -q');
+	function ogr_get_layers($importfile, $options = ''){
+		$result = $this->ogrinfo($importfile, ' -q ' . $options);
 		if ($result->exitCode != 0)	{
 			echo 'Fehler beim Lesen der Datei ' . basename($importfile) . ' mit ogrinfo: ' . $result->stderr; 
 			return array();

@@ -235,6 +235,26 @@ class Konvertierung extends PgObject {
 		return $config;
 	}
 
+	public static function get_mv_planart($kuerzel) {
+		$mv_planarten = [
+			'BP' => ['BP', 'VB', 'VBP', 'VE', 'VEP', 'IS', 'IBS(?!.*([123]).*\1)[123]{0,3}', 'AS', 'ABS', 'GS'],
+			'FP' => ['FP', 'GFP', 'SFP'],
+			'SO' => ['SO', 'EHS', 'SAS', 'SES', 'SUS', 'SEK', 'SP']
+		];
+
+		foreach ($mv_planarten as $planart => $kuerzel_liste) {
+			foreach ($kuerzel_liste as $k) {
+				$regex = $k === 'IBS(?!.*([123]).*\1)[123]{0,3}'
+					? '/^' . $k . '$/'
+					: '/^' . preg_quote($k, '/') . '$/';
+				if (preg_match($regex, $kuerzel)) {
+					return $planart . '-Plan';
+				}
+			}
+		}
+		return NULL;
+	}
+
 	function get_stelle_id_from_ags($ags) {
 		$pg_obj = new PgObject($this->gui, 'gebietseinheiten', 'gemeinden');
 		$result = $pg_obj->find_by('ags', $ags, '=', true);
@@ -346,6 +366,29 @@ class Konvertierung extends PgObject {
 			$konvertierung->set_config($konvertierung->get('planart'));
 		}
 		return $konvertierung;
+	}
+
+	public static function find_by_same_ags($gui, $konvertierung) {
+		$plan = new XP_Plan($gui, $konvertierung->get('planart'));
+		$anzeige_name_function = $plan->get_anzeige_name_function();
+		$pg_obj = new PgObject($gui, Konvertierung::$schema, Konvertierung::$tableName);
+		$konvertierungen = $pg_obj->find_where(
+			"
+				n.konvertierung_id = " . $konvertierung->get('id') . " AND
+				p.konvertierung_id != " . $konvertierung->get('id') . "
+			",
+			$anzeige_name_function,
+			"
+				p.konvertierung_id,
+				" . $anzeige_name_function . " AS anzeige_name
+			",
+			NULL,
+			"
+				xplan_gml." . $plan->tableName . " n JOIN
+  			xplan_gml." . $plan->tableName . " p ON (n.gemeinde[1]).rs = (p.gemeinde[1].rs)
+			"
+		);
+		return $konvertierungen;
 	}
 
 	public static	function find_where_with_plan($gui, $where, $order = '') {
@@ -547,27 +590,15 @@ class Konvertierung extends PgObject {
 			} break;
 			case 'dateiname_digital_mv' : {
 				if ($dateiname) {
-					$parts = explode('__', $dateiname);
-					$planart = $parts[2] . '-Plan';
-					$ags = $parts[1];
-					$num_items = array_map(
-						function ($item) {
-							return str_replace('Ae', '%Änderung', (ctype_digit($item) ? (string)(int)$item : $item));
-						},
-						explode('_', trim(str_replace('Ae', '_Änderung', $parts[3]), ','))
-					);
-					if (count($num_items) > 0) {
-						$num_expr = '%' . implode('%', $num_items);
-						// Abfragen des zum Nummernausdruck passenden Originalplans
-						$plaene = XP_Plan::find_where_by_planart(
-							$this->gui,
-							$planart,
-							"(gemeinde[1]).ags = '" . pg_escape_string($ags) . "' AND trim(BOTH ',' FROM nummer) LIKE '" . pg_escape_string($num_expr) . "'"
-						);
-						if (count($plaene) > 0) {
-							$ersetzt_konvertierung_id = $plaene[0]->get('konvertierung_id');
-						}
+					$sql = "
+						SELECT plandigitalisierung.get_konvertierung_id_origin('" . $dateiname . "', true) AS ersetzt_konvertierung_id
+					";
+					$result = $this->database->execSQL($sql, 4, 0);
+					if (!$result['success']) {
+						$this->debug->write("<br>Abbruch Zeile: ".__LINE__,4); return 0;
 					}
+			    $rs = pg_fetch_assoc($result[1]);
+					$ersetzt_konvertierung_id = $rs['ersetzt_konvertierung_id'];
 				}
 			} break;
 			case 'manuell' : {
@@ -814,72 +845,74 @@ class Konvertierung extends PgObject {
 		}
 		$this->gui->xlog->write('ZIP-File closed');
 	}
-	/**
-	 * Anlegen einer Konvertierung
-	 * @param string $anzeige_name, Der Name mit dem die Konvertierung angezeigt werden soll
-	 * @param string $epsg_code, EPSG-Code der Konvertierung
-	 * @param string $epsg_code, EPSG-Code der importierten Daten
-	 * @param string $planart, Die Planart der Konvertierung
-	 * @param string $stelle_id, Die Id der Stelle zu der die Konvertierung gehören soll
-	 * @param string $user_id, Die Id des Nutzers der die Konvertierung angelegt hat.
-	 * @param string $uploaded_xplan_gml_file_name, Der Name der XPlanGml-Datei des Plans die hoch geladen wurde.
-	 * @return int id of new konvertierung if success, else -1
-	 */
-	function create($anzeige_name = '', $epsg_code = '', $input_epsg_code = '', $planart = '', $stelle_id = '', $user_id = '', $uploaded_xplan_gml_file_name = '') {
-		$sql = "
-			INSERT INTO " . $this->schema . "." . $this->tableName . " (
-				bezeichnung,
-				geom_precision,
-				gml_layer_group_id,
-				epsg,
-				input_epsg,
-				output_epsg,
-				planart,
-				uploaded_xplan_gml_file_name,
-				stelle_id,
-				user_id
-			) VALUES (
-				'" . $anzeige_name . "',
-				15,
-				null,
-				'" . $epsg_code . "'::xplankonverter.epsg_codes,
-				'" . $input_epsg_code . "'::xplankonverter.epsg_codes,
-				'" . $epsg_code . "'::xplankonverter.epsg_codes,
-				'" . $planart . "',
-				'" . ($uploaded_xplan_gml_file_name ?: $this->config['plan_file_name']) . "',
-				" . $stelle_id . ",
-				" . $user_id . "
-			)
-			RETURNING " . $this->identifier . "
-		";
-		$this->debug->show('Create new konvertierung with sql: ' . $sql, $this->show);
-		$query = pg_query($this->database->dbConn, $sql);
-		if ($query === false) {
-			return -1;
-		}
-		$row = pg_fetch_assoc($query);
-		$oid = $row[$this->identifier];
-		#echo '<br>oid: ' . $oid;
-		if (empty($oid)) {
-			$this->lastquery = $query;
-		}
-		else {
-			$sql = "
-				SELECT
-					*
-				FROM
-					" . $this->schema . "." . $this->tableName . "
-				WHERE
-					" . $this->identifier . " = " . $oid . "
-			";
-			$this->debug->show('Query created ' . $this->identifier . ' with sql: ' . $sql, Konvertierung::$write_debug);
-			$query = pg_query($this->database->dbConn, $sql);
-			$row = pg_fetch_assoc($query);
-			$this->set($this->identifier, $row[$this->identifier]);
-		}
-		$this->debug->show('Konvertierung created with ' . $this->identifier . ': '. $this->get($this->identifier), Konvertierung::$write_debug);
-		return $this->get($this->identifier);
-	}
+
+	//	Funktion wird durch PgObject->create() ersetzt.
+	//  /**
+	//  * Anlegen einer Konvertierung
+	//  * @param string $anzeige_name, Der Name mit dem die Konvertierung angezeigt werden soll
+	//  * @param string $epsg_code, EPSG-Code der Konvertierung
+	//  * @param string $epsg_code, EPSG-Code der importierten Daten
+	//  * @param string $planart, Die Planart der Konvertierung
+	//  * @param string $stelle_id, Die Id der Stelle zu der die Konvertierung gehören soll
+	//  * @param string $user_id, Die Id des Nutzers der die Konvertierung angelegt hat.
+	//  * @param string $uploaded_xplan_gml_file_name, Der Name der XPlanGml-Datei des Plans die hoch geladen wurde.
+	//  * @return int id of new konvertierung if success, else -1
+	//  */
+	// function create($anzeige_name = '', $epsg_code = '', $input_epsg_code = '', $planart = '', $stelle_id = '', $user_id = '', $uploaded_xplan_gml_file_name = '') {
+	// 	$sql = "
+	// 		INSERT INTO " . $this->schema . "." . $this->tableName . " (
+	// 			bezeichnung,
+	// 			geom_precision,
+	// 			gml_layer_group_id,
+	// 			epsg,
+	// 			input_epsg,
+	// 			output_epsg,
+	// 			planart,
+	// 			uploaded_xplan_gml_file_name,
+	// 			stelle_id,
+	// 			user_id
+	// 		) VALUES (
+	// 			'" . $anzeige_name . "',
+	// 			15,
+	// 			null,
+	// 			'" . $epsg_code . "'::xplankonverter.epsg_codes,
+	// 			'" . $input_epsg_code . "'::xplankonverter.epsg_codes,
+	// 			'" . $epsg_code . "'::xplankonverter.epsg_codes,
+	// 			'" . $planart . "',
+	// 			'" . ($uploaded_xplan_gml_file_name ?: $this->config['plan_file_name']) . "',
+	// 			" . $stelle_id . ",
+	// 			" . $user_id . "
+	// 		)
+	// 		RETURNING " . $this->identifier . "
+	// 	";
+	// 	$this->debug->show('Create new konvertierung with sql: ' . $sql, $this->show);
+	// 	$query = pg_query($this->database->dbConn, $sql);
+	// 	if ($query === false) {
+	// 		return -1;
+	// 	}
+	// 	$row = pg_fetch_assoc($query);
+	// 	$oid = $row[$this->identifier];
+	// 	#echo '<br>oid: ' . $oid;
+	// 	if (empty($oid)) {
+	// 		$this->lastquery = $query;
+	// 	}
+	// 	else {
+	// 		$sql = "
+	// 			SELECT
+	// 				*
+	// 			FROM
+	// 				" . $this->schema . "." . $this->tableName . "
+	// 			WHERE
+	// 				" . $this->identifier . " = " . $oid . "
+	// 		";
+	// 		$this->debug->show('Query created ' . $this->identifier . ' with sql: ' . $sql, Konvertierung::$write_debug);
+	// 		$query = pg_query($this->database->dbConn, $sql);
+	// 		$row = pg_fetch_assoc($query);
+	// 		$this->set($this->identifier, $row[$this->identifier]);
+	// 	}
+	// 	$this->debug->show('Konvertierung created with ' . $this->identifier . ': '. $this->get($this->identifier), Konvertierung::$write_debug);
+	// 	return $this->get($this->identifier);
+	// }
 
 	function create_directories() {
 		$directories = array(
@@ -902,34 +935,6 @@ class Konvertierung extends PgObject {
 				umask($old);
 			}
 		}
-	}
-
-	function create_themenauswahl($xplan_layers) {
-		// echo "\ncreate_themenauswahl with " . count($xplan_layers) . " xplan_layers von Plan " . $this->plan->get('gml_id') . " für Konvertierung id: " . $this->get($this->identifier);
-		include_once(CLASSPATH . 'RolleSavedLayers.php');
-		$result = $this->plan->get_layers_with_content($xplan_layers, $this->get($this->identifier));
-		// echo "\ngml_id nach get_layers_with_content: " . $this->plan->get('gml_id');
-		if (! $result['success']) {
-			return $result;
-		}
-		$layers_with_content = $result['layers_with_content'];
-		$layers_with_content[] = array('id' => $this->plan->get_plan_layer_id());
-		$layers_with_content[] = array('id' => $this->plan->get_bereich_layer_id());
-		$layerset = array('list' => array());
-		foreach ($layers_with_content AS $layer) {
-			// echo "\nLayer with content: " . $layer['id'] . ' ' . $layer['name'] . ' ' . $layer['alias'];
-			$layerset['list'][] = array(
-				'layer_id' => $layer['id'],
-				'aktivstatus' => 1,
-				'querystatus' => 0
-			);
-		}
-		if ($rolle_saved_layer = RolleSavedLayers::find_by_name($this->gui, $this->plan->get('anzeigename'))) {
-			$rolle_saved_layer->delete(); // Drop LayerComment if already exists and overwrite in next step.
-		}
-		$result = $this->gui->user->rolle->insertLayerComment($layerset, $this->plan->get('anzeigename') . ' (' . $this->plan->get('gml_id') . ')', $this->get('stelle_id'), NULL);
-		$this->update_attr(array('layer_selection_id = ' . $result['id']), true);
-		return $result;
 	}
 
 	function create_layer_collection($xplan_layers) {
@@ -992,14 +997,14 @@ class Konvertierung extends PgObject {
 	/**
 	 * Removes the directory determined which get_file_path() in which the uploaded and created documents are
 	 * located.
-	 * It only estroys if the id of the konvertierung is contained in the path. 
+	 * It only destroys if the id of the konvertierung is contained in the path. 
 	 */
 	function delete_upload_directory() {
 		$file_path = $this->get_file_path('');
 		if ($file_path AND strpos($file_path, $this->get($this->identifier)) !== false) {
 			$cmd = "rm -R " . $file_path;
+			exec($cmd);
 		}
-		exec($cmd);
 	}
 
 	function get_geoweb_service_last_update() {
@@ -1516,7 +1521,7 @@ class Konvertierung extends PgObject {
 	*		$success boolean: Erfolg oder Fehler
 	*		$msg string: Fehlermeldung im Fehlerfall, sonst Erfolgsmeldung
 	*/
-	function create_plaene_from_gmlas($table_schema, $plan_class, $konvertierung_id = 0, $zusammenzeichnung = false) {
+	function create_plaene_from_gmlas($table_schema, $plan_class, $konvertierung_id = 0, $zusammenzeichnung = false, $suppress_err_msg = false) {
 		$planartAbk = $this->config['planart_abk'];
 
 		if ($konvertierung_id == 0) {
@@ -1554,6 +1559,45 @@ class Konvertierung extends PgObject {
 			";
 		}
 		else {
+			$sql_generattribut_nachtraeglich_digitalisiert = '';
+			if ($this->gui->formvars['digital_mv']) {
+				$sql_generattribut_nachtraeglich_digitalisiert = "
+					UNION
+					SELECT
+						gamv.id,
+						(
+							'Erfassungsart',
+							'nachträglich digitalisiert',
+							'XP_StringAttribut'::xplan_gml.xp_generattributtyp
+						)::xplan_gml.xp_generattribut_erweitert
+					FROM
+						" . $table_schema . "." . strtolower($plan_class) . " gamv JOIN
+						plandigitalisierung.plankennzeichnung pk ON pk.konvertierung_id_new = " . $konvertierung_id . "
+					UNION
+					SELECT
+						gamv.id,
+						(
+							'Erfassungslos',
+							COALESCE(pk.los, CASE WHEN pk.los_vier THEN 'Los 4' ELSE NULL END, pk.los_fuenf, 'keine Angabe'),
+							'XP_StringAttribut'::xplan_gml.xp_generattributtyp
+						)::xplan_gml.xp_generattribut_erweitert
+					FROM
+						" . $table_schema . "." . strtolower($plan_class) . " gamv JOIN
+						plandigitalisierung.plankennzeichnung pk ON pk.konvertierung_id_new = " . $konvertierung_id . "
+					UNION
+					SELECT
+						gamv.id,
+						(
+							'Erfassungstiefe',
+							'Fachobjekte mit dem Rechtscharakter einer nachrichtlichen Übernahme sind nicht Teil dieser Erfassung.',
+							'XP_StringAttribut'::xplan_gml.xp_generattributtyp
+						)::xplan_gml.xp_generattribut_erweitert
+					FROM
+						" . $table_schema . "." . strtolower($plan_class) . " gamv JOIN
+						plandigitalisierung.plankennzeichnung pk ON pk.konvertierung_id_new = " . $konvertierung_id . "
+				";
+			}
+
 			$sql = "
 				UPDATE
 					xplankonverter.konvertierungen k
@@ -1597,15 +1641,15 @@ class Konvertierung extends PgObject {
 						raeumlichergeltungsbereich,
 						verfahrensmerkmale,
 						externereferenz,
-						auslegungsenddatum,
 						gemeinde,
 						status,
 						plangeber,
 						rechtsstand,
 						auslegungsstartdatum,
+						auslegungsenddatum,
 						traegerbeteiligungsstartdatum,
-						aenderungenbisdatum,
 						traegerbeteiligungsenddatum,
+						aenderungenbisdatum,
 						verfahren,
 						sonstplanart,
 						planart,
@@ -1674,7 +1718,6 @@ class Konvertierung extends PgObject {
 							THEN externeref.externereferenz
 							ELSE NULL
 						END AS externereferenz,
-						NULLIF(ARRAY[to_char(aled.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS auslegungsenddatum,
 						CASE
 							WHEN count_gemeinde > 0
 							THEN gemeindelink.gemeinde
@@ -1683,10 +1726,43 @@ class Konvertierung extends PgObject {
 						(gmlas.status_codespace, gmlas.status, NULL)::xplan_gml." . $planartAbk . "_status AS status,
 						(pg.name, pg.kennziffer)::xplan_gml.xp_plangeber AS plangeber,
 						gmlas.rechtsstand::xplan_gml." . $planartAbk . "_rechtsstand AS rechtsstand,
-						NULLIF(ARRAY[to_char(alsd.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS auslegungsstartdatum,
-						NULLIF(ARRAY[to_char(tbsd.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS traegerbeteiligungsstartdatum,
+						(
+							SELECT
+								array_agg(to_char(alsd.value, 'DD.MM.YYYY')::date ORDER BY alsd.value)
+							FROM
+								xplan_gmlas_tmp_56.bp_plan_auslegungsstartdatum alsd
+							WHERE
+								gmlas.id = alsd.parent_id AND
+								alsd.value IS NOT NULL
+						) AS auslegungsstartdatum,
+						(
+							SELECT
+								array_agg(to_char(aled.value, 'DD.MM.YYYY')::date ORDER BY aled.value)
+							FROM
+								xplan_gmlas_tmp_56.bp_plan_auslegungsenddatum aled
+							WHERE
+								gmlas.id = aled.parent_id AND
+								aled.value IS NOT NULL
+						) AS auslegungsenddatum,
+						(
+							SELECT
+								array_agg(to_char(tbsd.value, 'DD.MM.YYYY')::date ORDER BY tbsd.value)
+							FROM
+								xplan_gmlas_tmp_56.bp_plan_traegerbeteiligungsstartdatum tbsd
+							WHERE
+								gmlas.id = tbsd.parent_id AND
+								tbsd.value IS NOT NULL
+						) AS traegerbeteiligungsstartdatum,
+						(
+						SELECT
+							array_agg(to_char(tbed.value, 'DD.MM.YYYY')::date ORDER BY tbed.value)
+						FROM
+							xplan_gmlas_tmp_56.bp_plan_traegerbeteiligungsenddatum tbed
+						WHERE
+							gmlas.id = tbed.parent_id AND
+							tbed.value IS NOT NULL
+						) AS traegerbeteiligungsenddatum,
 						to_char(gmlas.aenderungenbisdatum, 'DD.MM.YYYY')::date AS aenderungenbisdatum,
-						NULLIF(ARRAY[to_char(tbed.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS traegerbeteiligungsenddatum,
 						gmlas.verfahren::xplan_gml." . $planartAbk . "_verfahren AS verfahren,
 						(gmlas.sonstplanart_codespace, gmlas.sonstplanart, NULL)::xplan_gml." . $planartAbk . "_sonstplanart AS sonstplanart,
 						gmlas.planart::xplan_gml." . strtolower($plan_class) . "art[] AS planart,
@@ -1744,7 +1820,7 @@ class Konvertierung extends PgObject {
 										e_sub.art::xplan_gml.xp_externereferenzart,
 										e_sub.informationssystemurl,
 										e_sub.referenzname,
-										'" . URL . "/download/' || e_sub.referenzurl,
+										'" . URL . "download/' || e_sub.referenzurl,
 										(e_sub.referenzmimetype_codespace, e_sub.referenzmimetype, NULL)::xplan_gml.xp_mimetypes,
 										COALESCE(e_sub.beschreibung, e_sub.referenzname, e_sub.art, 'Dokument'),
 										to_char(e_sub.datum, 'DD.MM.YYYY'),
@@ -1763,28 +1839,29 @@ class Konvertierung extends PgObject {
 						" . $table_schema . "." . strtolower($plan_class) . "_verfahrensmerkmale_verfahrensmerkmale verfahrensmerkmalelink ON gmlas.id = verfahrensmerkmalelink.parent_pkid LEFT JOIN
 						" . $table_schema . ".verfahrensmerkmale vm ON verfahrensmerkmalelink.child_pkid = vm.ogr_pkid LEFT JOIN
 						" . $table_schema . ".xp_plangeber pg ON gmlas.plangeber_xp_plangeber_pkid = pg.ogr_pkid LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_auslegungsstartdatum alsd ON gmlas.id = alsd.parent_id LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_auslegungsenddatum aled ON gmlas.id = aled.parent_id LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_traegerbeteiligungsstartdatum tbsd ON gmlas.id = tbsd.parent_id LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_traegerbeteiligungsenddatum tbed ON gmlas.id = tbed.parent_id LEFT JOIN
 						(
 							SELECT
-								res.parent_id,ARRAY_AGG(res.row) AS hatgenerattribut
+								res.parent_id,
+								ARRAY_AGG(DISTINCT res.row) AS hatgenerattribut
 							FROM (
 								SELECT
-									hga_1.parent_id,(xpst.name,xpst.wert,'XP_StringAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
-								FROM " . $table_schema . ".bp_plan gap_1
-								LEFT JOIN " . $table_schema . ".bp_plan_hatgenerattribut hga_1 ON hga_1.parent_id = gap_1.id
-								INNER JOIN " . $table_schema . ".xp_stringattribut xpst ON xpst.ogr_pkid = hga_1.xp_generattribut_xp_stringattribut_pkid
+									hga_1.parent_id,
+									(xpst.name,xpst.wert,'XP_StringAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
+								FROM
+									" . $table_schema . ".bp_plan gap_1 LEFT JOIN
+									" . $table_schema . ".bp_plan_hatgenerattribut hga_1 ON hga_1.parent_id = gap_1.id INNER JOIN
+									" . $table_schema . ".xp_stringattribut xpst ON xpst.ogr_pkid = hga_1.xp_generattribut_xp_stringattribut_pkid
 								UNION
 								SELECT
-									hga_2.parent_id,(xpda.name,xpda.wert,'XP_DatumAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
+									hga_2.parent_id,
+									(xpda.name,xpda.wert,'XP_DatumAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
 								FROM " . $table_schema . ".bp_plan gap_2
 								LEFT JOIN " . $table_schema . ".bp_plan_hatgenerattribut hga_2 ON hga_2.parent_id = gap_2.id
 								INNER JOIN " . $table_schema . ".xp_datumattribut xpda ON xpda.ogr_pkid = hga_2.xp_generattribut_xp_datumattribut_pkid
 								UNION
 								SELECT
-									hga_3.parent_id,(xpin.name,xpin.wert,'XP_IntegerAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
+									hga_3.parent_id,
+									(xpin.name,xpin.wert,'XP_IntegerAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
 								FROM " . $table_schema . ".bp_plan gap_3
 								LEFT JOIN " . $table_schema . ".bp_plan_hatgenerattribut hga_3 ON hga_3.parent_id = gap_3.id
 								INNER JOIN " . $table_schema . ".xp_integerattribut xpin ON xpin.ogr_pkid = hga_3.xp_generattribut_xp_integerattribut_pkid
@@ -1797,9 +1874,11 @@ class Konvertierung extends PgObject {
 								UNION
 								SELECT
 									hga_5.parent_id,(xpdo.name,xpdo.wert,'XP_DoubleAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
-								FROM " . $table_schema . ".bp_plan gap_5
-								LEFT JOIN " . $table_schema . ".bp_plan_hatgenerattribut hga_5 ON hga_5.parent_id = gap_5.id
-								INNER JOIN " . $table_schema . ".xp_doubleattribut xpdo ON xpdo.ogr_pkid = hga_5.xp_generattribut_xp_doubleattribut_pkid
+								FROM
+									" . $table_schema . ".bp_plan gap_5 LEFT JOIN
+									" . $table_schema . ".bp_plan_hatgenerattribut hga_5 ON hga_5.parent_id = gap_5.id INNER JOIN
+									" . $table_schema . ".xp_doubleattribut xpdo ON xpdo.ogr_pkid = hga_5.xp_generattribut_xp_doubleattribut_pkid"
+								.	$sql_generattribut_nachtraeglich_digitalisiert . "
 							) res GROUP BY parent_id
 						) generattr_sub ON generattr_sub.parent_id = gmlas.id;
 				";
@@ -1832,8 +1911,18 @@ class Konvertierung extends PgObject {
 					INSERT INTO xplan_gml." . strtolower($plan_class) . " (
 						gml_id, konvertierung_id, name, nummer, internalid, beschreibung, kommentar, technherstelldatum, genehmigungsdatum, untergangsdatum, aendert,
 						wurdegeaendertvon, erstellungsmassstab, bezugshoehe, raeumlichergeltungsbereich, verfahrensmerkmale, externereferenz,
-						auslegungsenddatum, gemeinde, status, sachgebiet, plangeber, rechtsstand, wirksamkeitsdatum, auslegungsstartdatum,
-						traegerbeteiligungsstartdatum, entwurfsbeschlussdatum, aenderungenbisdatum, traegerbeteiligungsenddatum, verfahren, sonstplanart,
+						gemeinde,
+						status,
+						sachgebiet,
+						plangeber,
+						rechtsstand,
+						auslegungsstartdatum,
+						auslegungsenddatum,
+						traegerbeteiligungsstartdatum,
+						traegerbeteiligungsenddatum,
+						wirksamkeitsdatum,
+						entwurfsbeschlussdatum,
+						aenderungenbisdatum, verfahren, sonstplanart,
 						planart, planbeschlussdatum, aufstellungsbeschlussdatum,
 						zusammenzeichnung,
 						hatgenerattribut,
@@ -1873,7 +1962,6 @@ class Konvertierung extends PgObject {
 							THEN externeref.externereferenz
 							ELSE NULL
 						END AS externereferenz,
-						NULLIF(ARRAY[to_char(aled.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS auslegungsenddatum,
 						CASE
 							WHEN count_gemeinde > 0
 							THEN gemeindelink.gemeinde
@@ -1883,12 +1971,45 @@ class Konvertierung extends PgObject {
 						gmlas.sachgebiet AS sachgebiet,
 						(pg.name, pg.kennziffer)::xplan_gml.xp_plangeber AS plangeber,
 						gmlas.rechtsstand::xplan_gml." . $planartAbk . "_rechtsstand AS rechtsstand,
+						(
+							SELECT
+								array_agg(to_char(alsd.value, 'DD.MM.YYYY')::date ORDER BY alsd.value)
+							FROM
+								xplan_gmlas_tmp_56.fp_plan_auslegungsstartdatum alsd
+							WHERE
+								gmlas.id = alsd.parent_id AND
+								alsd.value IS NOT NULL
+						) AS auslegungsstartdatum,
+						(
+							SELECT
+								array_agg(to_char(aled.value, 'DD.MM.YYYY')::date ORDER BY aled.value)
+							FROM
+								xplan_gmlas_tmp_56.fp_plan_auslegungsenddatum aled
+							WHERE
+								gmlas.id = aled.parent_id AND
+								aled.value IS NOT NULL
+						) AS auslegungsenddatum,
+						(
+							SELECT
+								array_agg(to_char(tbsd.value, 'DD.MM.YYYY')::date ORDER BY tbsd.value)
+							FROM
+								xplan_gmlas_tmp_56.fp_plan_traegerbeteiligungsstartdatum tbsd
+							WHERE
+								gmlas.id = tbsd.parent_id AND
+								tbsd.value IS NOT NULL
+						) AS traegerbeteiligungsstartdatum,
+						(
+						SELECT
+							array_agg(to_char(tbed.value, 'DD.MM.YYYY')::date ORDER BY tbed.value)
+						FROM
+							xplan_gmlas_tmp_56.fp_plan_traegerbeteiligungsenddatum tbed
+						WHERE
+							gmlas.id = tbed.parent_id AND
+							tbed.value IS NOT NULL
+						) AS traegerbeteiligungsenddatum,
 						to_char(gmlas.wirksamkeitsdatum, 'DD.MM.YYYY')::date AS wirksamkeitsdatum,
-						NULLIF(ARRAY[to_char(alsd.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS auslegungsstartdatum,
-						NULLIF(ARRAY[to_char(tbsd.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS traegerbeteiligungsstartdatum,
 						to_char(gmlas.entwurfsbeschlussdatum, 'DD.MM.YYYY')::date AS entwurfsbeschlussdatum,
 						to_char(gmlas.aenderungenbisdatum, 'DD.MM.YYYY')::date AS aenderungenbisdatum,
-						NULLIF(ARRAY[to_char(tbed.value, 'DD.MM.YYYY')]::date[], '{NULL}') AS traegerbeteiligungsenddatum,
 						gmlas.verfahren::xplan_gml." . $planartAbk . "_verfahren AS verfahren,
 						(gmlas.sonstplanart_codespace, gmlas.sonstplanart, NULL)::xplan_gml." . $planartAbk . "_sonstplanart AS sonstplanart,
 						gmlas.planart::xplan_gml." . strtolower($plan_class) . "art AS planart,
@@ -1925,9 +2046,9 @@ class Konvertierung extends PgObject {
 										e_sub.art::xplan_gml.xp_externereferenzart,
 										e_sub.informationssystemurl,
 										e_sub.referenzname,
-										e_sub.referenzurl,
+										'" . URL . "download/' || e_sub.referenzurl,
 										(e_sub.referenzmimetype_codespace, e_sub.referenzmimetype, NULL)::xplan_gml.xp_mimetypes,
-										e_sub.beschreibung,
+										COALESCE(e_sub.beschreibung, e_sub.referenzname, e_sub.art, 'Dokument'),
 										to_char(e_sub.datum, 'DD.MM.YYYY'),
 										e_sub.typ::xplan_gml.xp_externereferenztyp
 									)::xplan_gml.xp_spezexternereferenz) AS externereferenz
@@ -1946,13 +2067,10 @@ class Konvertierung extends PgObject {
 						" . $table_schema . "." . strtolower($plan_class) . "_verfahrensmerkmale_verfahrensmerkmale verfahrensmerkmalelink ON gmlas.id = verfahrensmerkmalelink.parent_pkid LEFT JOIN
 						" . $table_schema . ".verfahrensmerkmale vm ON verfahrensmerkmalelink.child_pkid = vm.ogr_pkid LEFT JOIN
 						" . $table_schema . ".xp_plangeber pg ON gmlas.plangeber_xp_plangeber_pkid = pg.ogr_pkid LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_auslegungsstartdatum alsd ON gmlas.id = alsd.parent_id LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_auslegungsenddatum aled ON gmlas.id = aled.parent_id LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_traegerbeteiligungsstartdatum tbsd ON gmlas.id = tbsd.parent_id LEFT JOIN
-						" . $table_schema . "." . strtolower($plan_class) . "_traegerbeteiligungsenddatum tbed ON gmlas.id = tbed.parent_id LEFT JOIN
 						(
 							SELECT
-								res.parent_id,ARRAY_AGG(res.row) AS hatgenerattribut
+								res.parent_id,
+								ARRAY_AGG(DISTINCT res.row) AS hatgenerattribut
 							FROM (
 								SELECT
 									hga_1.parent_id,(xpst.name,xpst.wert,'XP_StringAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
@@ -1980,9 +2098,11 @@ class Konvertierung extends PgObject {
 								UNION
 								SELECT
 									hga_5.parent_id,(xpdo.name,xpdo.wert,'XP_DoubleAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
-								FROM " . $table_schema . ".fp_plan gap_5
-								LEFT JOIN " . $table_schema . ".fp_plan_hatgenerattribut hga_5 ON hga_5.parent_id = gap_5.id
-								INNER JOIN " . $table_schema . ".xp_doubleattribut xpdo ON xpdo.ogr_pkid = hga_5.xp_generattribut_xp_doubleattribut_pkid
+								FROM
+									" . $table_schema . ".fp_plan gap_5 LEFT JOIN
+									" . $table_schema . ".fp_plan_hatgenerattribut hga_5 ON hga_5.parent_id = gap_5.id INNER JOIN
+									" . $table_schema . ".xp_doubleattribut xpdo ON xpdo.ogr_pkid = hga_5.xp_generattribut_xp_doubleattribut_pkid"
+								.	$sql_generattribut_nachtraeglich_digitalisiert . "
 							) res GROUP BY parent_id
 						) generattr_sub ON generattr_sub.parent_id = gmlas.id;
 				";
@@ -2074,9 +2194,9 @@ class Konvertierung extends PgObject {
 										e_sub.art::xplan_gml.xp_externereferenzart,
 										e_sub.informationssystemurl,
 										e_sub.referenzname,
-										e_sub.referenzurl,
+										'" . URL . "download/' || e_sub.referenzurl,
 										(e_sub.referenzmimetype_codespace, e_sub.referenzmimetype, NULL)::xplan_gml.xp_mimetypes,
-										e_sub.beschreibung,
+										COALESCE(e_sub.beschreibung, e_sub.referenzname, e_sub.art, 'Dokument'),
 										to_char(e_sub.datum, 'DD.MM.YYYY'),
 										e_sub.typ::xplan_gml.xp_externereferenztyp
 									)::xplan_gml.xp_spezexternereferenz) AS externereferenz
@@ -2097,7 +2217,8 @@ class Konvertierung extends PgObject {
 						" . $table_schema . ".xp_plangeber pg ON gmlas.plangeber_xp_plangeber_pkid = pg.ogr_pkid LEFT JOIN
 						(
 							SELECT
-								res.parent_id,ARRAY_AGG(res.row) AS hatgenerattribut
+								res.parent_id,
+								ARRAY_AGG(DISTINCT res.row) AS hatgenerattribut
 							FROM (
 								SELECT
 									hga_1.parent_id,(xpst.name,xpst.wert,'XP_StringAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
@@ -2125,9 +2246,11 @@ class Konvertierung extends PgObject {
 								UNION
 								SELECT
 									hga_5.parent_id,(xpdo.name,xpdo.wert,'XP_DoubleAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
-								FROM " . $table_schema . ".so_plan gap_5
-								LEFT JOIN " . $table_schema . ".so_plan_hatgenerattribut hga_5 ON hga_5.parent_id = gap_5.id
-								INNER JOIN " . $table_schema . ".xp_doubleattribut xpdo ON xpdo.ogr_pkid = hga_5.xp_generattribut_xp_doubleattribut_pkid
+								FROM
+									" . $table_schema . ".so_plan gap_5 LEFT JOIN
+									" . $table_schema . ".so_plan_hatgenerattribut hga_5 ON hga_5.parent_id = gap_5.id INNER JOIN
+									" . $table_schema . ".xp_doubleattribut xpdo ON xpdo.ogr_pkid = hga_5.xp_generattribut_xp_doubleattribut_pkid"
+								.	$sql_generattribut_nachtraeglich_digitalisiert . "
 							) res GROUP BY parent_id
 						) generattr_sub ON generattr_sub.parent_id = gmlas.id;
 				";
@@ -2268,7 +2391,8 @@ class Konvertierung extends PgObject {
 						" . $table_schema . "." . strtolower($plan_class) . "_traegerbeteiligungsenddatum tbed ON gmlas.id = tbed.parent_id LEFT JOIN
 						(
 							SELECT
-								res.parent_id,ARRAY_AGG(res.row) AS hatgenerattribut
+								res.parent_id,
+								ARRAY_AGG(DISTINCT res.row) AS hatgenerattribut
 							FROM (
 								SELECT
 									hga_1.parent_id,(xpst.name,xpst.wert,'XP_StringAttribut'::xplan_gml.xp_generattributtyp)::xplan_gml.xp_generattribut_erweitert
@@ -2308,13 +2432,58 @@ class Konvertierung extends PgObject {
 
 		switch ($this->get('planart')) {
 			case ('BP-Plan') : {
+				$refscan_select = 'NULL';
+				$refscan_from = ''; 
+				if ($this->database->table_exists($table_schema, 'bp_bereich_refscan')) {
+					$refscan_select = "CASE WHEN refscantab.count_refscan = 0 THEN NULL ELSE refscantab.refscan END";
+					$refscan_from = "
+ LEFT JOIN
+						(
+							SELECT
+								count(*) AS count_refscan,
+								bs.parent_id,
+								array_agg((
+									er.referenzurl,
+									(er.georefmimetype_codespace, er.georefmimetype, NULL)::xplan_gml.xp_mimetypes,
+									er.art::xplan_gml.xp_externereferenzart,
+									er.informationssystemurl,
+									er.referenzname,
+									'download/' || er.referenzurl,
+									(er.referenzmimetype_codespace, er.referenzmimetype, NULL)::xplan_gml.xp_mimetypes,
+									COALESCE(er.beschreibung, er.referenzname, er.art, 'Dokument'),
+									to_char(er.datum, 'DD.MM.YYYY')
+								)::xplan_gml.xp_externereferenz) AS refscan
+							FROM
+								" . $table_schema . ".bp_bereich_refscan bs LEFT JOIN
+								" . $table_schema . ".xp_externereferenz er ON bs.xp_externereferenz_xp_externereferenz_pkid = er.ogr_pkid
+							GROUP BY
+								bs.parent_id
+						) refscantab ON b.id = refscantab.parent_id
+					";
+				}
 				$sql .= "
 					INSERT INTO xplan_gml.bp_bereich (
-						gml_id, nummer, name, bedeutung, detailliertebedeutung, erstellungsmassstab, geltungsbereich, user_id, konvertierung_id, rasterbasis,
-						versionbaunvodatum, versionbaugbtext, versionsonstrechtsgrundlagetext, versionbaunvotext, versionsonstrechtsgrundlagedatum, versionbaugbdatum, gehoertzuplan
+						gml_id,
+						nummer,
+						name,
+						bedeutung,
+						detailliertebedeutung,
+						erstellungsmassstab,
+						geltungsbereich,
+						user_id,
+						konvertierung_id,
+						rasterbasis,
+						versionbaunvodatum,
+						versionbaugbtext,
+						versionsonstrechtsgrundlagetext,
+						versionbaunvotext,
+						versionsonstrechtsgrundlagedatum,
+						versionbaugbdatum,
+						gehoertzuplan,
+						refscan
 					)
 					SELECT
-						trim(replace(lower(b.id), 'gml_', ''))::text::uuid AS id,
+						trim(replace(lower(b.id), 'gml_', ''))::text::uuid AS gml_id,
 						b.nummer AS nummer,
 						b.xplan_name AS name,
 						b.bedeutung::xplan_gml.xp_bedeutungenbereich AS bedeutung,
@@ -2330,10 +2499,12 @@ class Konvertierung extends PgObject {
 						b.versionbaunvotext AS versionbaunvotext,
 						b.versionsonstrechtsgrundlagedatum AS versionsonstrechtsgrundlagedatum,
 						b.versionbaugbdatum AS versionbaugbdatum,
-						trim(replace(lower(b.gehoertzuplan_pkid), 'gml_', ''))::text::uuid	AS gehoertzuplan
+						trim(replace(lower(b.gehoertzuplan_pkid), 'gml_', ''))::text::uuid	AS gehoertzuplan,
+						" . $refscan_select . " AS refscan
 					FROM
 						" . $table_schema . ".bp_bereich AS b JOIN
-						xplankonverter.konvertierungen k ON b.gehoertzuplan_pkid = k.beschreibung;
+						xplankonverter.konvertierungen k ON b.gehoertzuplan_pkid = k.beschreibung"
+						. $refscan_from . ";
 				";
 			} break;
 			case ('FP-Plan') : {
@@ -2914,10 +3085,10 @@ class Konvertierung extends PgObject {
 			);
 		}
 
-		if (!in_array($parts[2], array('BP', 'FP', 'SO'))) {
+		if (self::get_mv_planart($parts[2]) === NULL) {
 			return array(
 				'success' => false,
-				'msg' => 'Der dritte Bestandteil des GML-Dateinamens ' . $gml_file_name . ' ist keine gültige Planart. Es sind nur folgende Kürzel erlaubt: BP, FP, SO.'
+				'msg' => 'Der dritte Bestandteil des GML-Dateinamens ' . $gml_file_name . ' ist keine gültige Planart. Es sind nur folgende Kürzel erlaubt: BP, VB, VBP, VE, VEP, IS, IBS, Varianten von IBS mit 1, 2, 3 oder Kombinationen davon, AS, ABS, GS, FP, GFP, SFP, SO, EHS, SAS, SES, SUS, SEK, SP.'
 			);
 		}
 
@@ -2943,6 +3114,7 @@ class Konvertierung extends PgObject {
 		$parts = explode('__', $gml_file_name);
 		$ags = $parts[1];
 		$result = $this->get_stelle_id_from_ags($ags);
+		$this->gui->debug->write('result get_stelle_id_from_ags: ' . print_r($result, true));
 		if (!$result['success']) {
 			return array(
 				'success' => false,
@@ -3000,8 +3172,9 @@ class Konvertierung extends PgObject {
 	 * @return array
 	 */
 	function validate_externe_referenz_konvention($path, $upload_files) {
+		$upload_files = array_map('basename', $upload_files);
 		$err_msg = array();
-		$msg = "upload_files: " . print_r($upload_files, true);
+		$msg = "upload_files: " . implode($this->gui->lb, $upload_files);
 		$gml_files = array_filter($upload_files, function ($file) {
     	return preg_match('/\.gml$/i', $file);
 		});
@@ -3014,16 +3187,16 @@ class Konvertierung extends PgObject {
       	$file
     	);
 		});
-		$msg .= "<br>externereferenzen: " . print_r($externe_referenzen, true);
+		$msg .= "<br>externereferenzen: " . implode($this->gui->lb, $externe_referenzen);
 		$all_match = true;
 		foreach ($externe_referenzen as $file) {
-			$parts = explode('__', $file);
+			$parts = explode('__', basename($file));
 	    array_pop($parts);
     	$prefix = implode('__', $parts);
 			$msg .= "<br>Vergleiche Prefix: {$prefix} mit GML-Prefix: {$gml_prefix} für Datei: {$file}";
 	    if ($prefix !== $gml_prefix) {
   	    $all_match = false;
-        $err_msg[] = "Abweichender Prefix bei Datei: {$file}\n";
+        $err_msg[] = "Abweichung von Namenskonvention bei Datei: {$file} Vermute falsche Anzahl doppelter Unterstriche!\n";
     	}
 		}
 		if (!$all_match) {
@@ -3430,7 +3603,10 @@ class Konvertierung extends PgObject {
 	 * löscht sich am Ende selbst.
 	 */
 	function destroy() {
+		// echo 'Lösche Konvertierung ' . $this->get_id();
 		$this->debug->show('Lösche Konvertierung', Konvertierung::$write_debug);
+		$parts = explode('__', pathinfo($this->get('uploaded_xplan_gml_file_name'), PATHINFO_FILENAME));
+		$upload_file = implode('__', array_slice($parts, 0, 4));
 
 		$this->delete_upload_directory();
 
@@ -3445,6 +3621,8 @@ class Konvertierung extends PgObject {
 			$regel->destroy();
 		}
 
+		// ToDo: Lösche Validierungsergebnisse
+
 		# Lösche zugehörige Postgres gmlas und shape schemas
 		$this->destroy_gmlas_and_shape_schemas();
 		# TODO Lösche Shape Layer + Gruppe
@@ -3457,6 +3635,104 @@ class Konvertierung extends PgObject {
 
 		# Lösche flaechenschlussobjekte-topology to avoid duplicates of uuid
 		$this->clearTopology();
+
+		// Falls es plankennzeichnungen gibt
+		if ($this->database->table_exists('plandigitalisierung', 'plankennzeichnung')) {
+			// Lösche Plankennzeichnung der Konvertierung falls existent
+			$pg_obj = new PgObject($this->gui, 'plandigitalisierung', 'plankennzeichnung');
+			$result = $pg_obj->delete('konvertierung_id_origin = ' . $this->get_id());
+			if (!$result['success']) {
+				echo json_encode(array(
+					'success' => false,
+					'msg' => "Fehler beim Löschen der zugehörigen Plankennzeichnung in der Datenbank : " . $result['err_msg']
+				));
+				exit;
+			}
+
+			// Entferne die konvertierung_id_new und gml_id_new in anderen Plankennzeichnungen
+			$result = $pg_obj->update_attr(
+				array(
+					'konvertierung_id_new = NULL',
+					'gml_id_new = NULL'
+				),
+				false,
+				'konvertierung_id_new = ' . $this->get_id()
+			);
+			if (!$result['success']) {
+				echo json_encode(array(
+					'success' => false,
+					'msg' => "Fehler beim Löschen zugeordneter konvertierung_id in Plankennzeichnungen in der Datenbank : " . $result['err_msg']
+				));
+				exit;
+			}
+		} // Ende plankennzeichnungen exist
+
+		// Falls es uploads gibt
+		if ($this->database->table_exists('plandigitalisierung', 'uploads')) {
+			// Suche nach einem Upload der Konvertierung
+			$pg_obj = new PgObject($this->gui, 'plandigitalisierung', 'uploads');
+			$result = $pg_obj->find_by(
+				'konvertierung_id_new',
+				$this->get_id(),
+				'=',
+				true
+			);
+			if (!$result['success']) {
+				echo json_encode(array(
+					'success' => false,
+					'msg' => "Fehler bei der Suche nach einem Upload der Konvertierung in der Datenbank : " . $result['err_msg']
+				));
+				exit;
+			}
+			$upload = $result['feature'];
+			$upload_exists = ($upload->data ? true : false);
+		}
+		else {
+			$upload_exists = false;
+		}
+
+		if ($upload_exists) {
+
+			// Setze Upload Status, message und konvertierung_id zurück
+			$result = $upload->update_attr(
+				array(
+					'konvertierung_id_new = NULL',
+					'message = NULL',
+					"status = CASE WHEN konvertierung_id_origin IS NULL THEN 'Plan hochgeladen' ELSE 'Originalplan zugeordnet' END"
+				)
+			);
+			if (!$result['success']) {
+				echo json_encode(array(
+					'success' => false,
+					'msg' => "Fehler beim Zurücksetzen der Werte der Plankennzeichnung in der Datenbank : " . $result['err_msg']
+				));
+				exit;
+			}
+
+			// Setzte import_jobs zurück falls vorhanden
+			$pg_obj = new PgObject($this->gui, 'xplankonverter', 'import_jobs');
+			$result = $pg_obj->delete("upload_file LIKE '%" . $upload_file . "%'");
+			if (!$result['success']) {
+				echo json_encode(array(
+					'success' => false,
+					'msg' => "Fehler beim Zurücksetzen der Werte des Import-Jobs in der Datenbank: " . $result['err_msg']
+				));
+				exit;
+			}
+		}
+		else {
+			// Upload existiert nicht
+
+			// Lösche import_job falls existent
+			$result = $pg_obj->delete("upload_file LIKE '%" . $upload_file . "%'");
+			if ($result['success'] === false) {
+				echo json_encode(array(
+					'success' => false,
+					'msg' => "Fehler beim Löschen des import_jobs in der Datenbank: " . $result['err_msg']
+				));
+				exit;
+			}
+		} // Ende upload_exist
 
 		# Lösche Konvertierung
 		$this->delete();
@@ -3827,6 +4103,7 @@ Das angegebene Datum der kontinuierlichen Aktualisierung bezieht sich auf die le
 					$msg = 'Der Plan, der ersetzt werden soll konnte nicht gefunden werden.';
 				}
 				else {
+					$this->update_attr("ersetzt_konvertierung_id = " . $result['ersetzt_konvertierung_id'], true);
 					$upload->set('konvertierung_id_origin', $result['ersetzt_konvertierung_id']);
 					$result = $pk_obj->update_attr("konvertierung_id_new = " . $this->get('id'), true, "konvertierung_id_origin = " . $result['ersetzt_konvertierung_id']);
 					if (!$result['success']) {
@@ -3860,10 +4137,9 @@ Das angegebene Datum der kontinuierlichen Aktualisierung bezieht sich auf die le
 
 		return array(
 			'success' => true,
-			'msg' => 'Tabelle plankennzeichnung und uploads erfolgreich aktualisiert.'
+			'msg' => 'ersetzt_konvertierung_id und Tabelle plankennzeichnung und uploads erfolgreich aktualisiert.'
 		);
 	}
-
 
 	/*
 	* Checks if the geometry of the plan-geltungsbereich is similar to the geometry (95% area equality)

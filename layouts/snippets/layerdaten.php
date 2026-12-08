@@ -187,9 +187,9 @@
 										echo (($has_shared_layer AND $this->layerdaten['shared_from'][$i] != '') ? ' shared' : ' no-shared');
 										?>">
 										<td>&nbsp;</td>
-										<td><?php echo $this->layerdaten['ID'][$i]; ?>&nbsp;&nbsp;</td>
+										<td class="_id"><?php echo $this->layerdaten['ID'][$i]; ?>&nbsp;&nbsp;</td>
 										<td>
-											<a href="index.php?go=Layereditor&selected_layer_id=<? echo $this->layerdaten['ID'][$i]; ?>&csrf_token=<? echo $_SESSION['csrf_token']; ?>" title="<?php echo $this->strChange; ?>">
+											<a class="_name" href="index.php?go=Layereditor&selected_layer_id=<? echo $this->layerdaten['ID'][$i]; ?>&csrf_token=<? echo $_SESSION['csrf_token']; ?>" title="<?php echo $this->strChange; ?>">
 												<?php
 													echo layer_name_with_alias(
 														$this->layerdaten['Bezeichnung'][$i],

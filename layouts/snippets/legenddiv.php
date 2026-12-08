@@ -48,7 +48,7 @@
 			if (!$this->Stelle->is_admin_stelle()) {
 				$stelle_id = $this->Stelle->id;
 			}
-			$ret = $this->user->rolle->getLayerComments(NULL, $stelle_id, $this->user->id);
+			$ret = $this->user->rolle->getLayerComments(null, $stelle_id, $this->user->id);
       $layer_selections = $ret[1];
 			echo '<div id="layer_selection_div">' . $this->strLayerSelection . ':';
 			echo FormObject::createSelectField(
@@ -126,11 +126,7 @@
 				<tr>
 					<td>
 						<div style="overflow-y: auto; max-height: <? echo ($legend_height - 80); ?>px">
-							<ul>
-								<li>
-									<div id="drawingOrderForm"></div>
-								</li>
-							</ul>
+							<div id="drawingOrderForm"></div>
 						</div>
 					</td>
 				</tr>

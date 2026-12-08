@@ -2038,6 +2038,22 @@ class Cpdf
             return false;
         }
 
+        # fehlende Zeichenbreiten für Umlaute hinzufügen (Bug in PDF Class)
+        $encodingMap = [
+            223 => 'germandbls',
+            228 => 'adieresis',
+            246 => 'odieresis',
+            252 => 'udieresis',
+            255 => 'ydieresis',
+        ];
+
+        foreach ($encodingMap as $code => $glyphName) {
+            if (isset($cachedFont['C'][$glyphName])) {
+                $cachedFont['C'][$code] = $cachedFont['C'][$glyphName];
+                $cachedFont['codeToName'][$code] = $glyphName;
+            }
+        }
+
         $cachedFont['_version_'] = 4;
         // store the data in as cached file and in $this->fonts array
         $this->fonts[$font] = $cachedFont;
@@ -2603,14 +2619,14 @@ class Cpdf
      * dieses gefüllte Rechteck wird in der Zeichenreihenfolge immer ganz unten erscheinen
     */
     function filledRectangleBelow($x1, $y1, $width, $height, $linecolor, $bgrcolor) {
-      #$this->setStrokeColor($linecolor['r'], $linecolor['g'], $linecolor['b'], 1);
       $this->objects[$this->currentContents]['c'] = 
-          sprintf('%.3f', $bgrcolor['r']) . ' ' . sprintf('%.3f', $bgrcolor['g']) . ' ' . sprintf('%.3f', $bgrcolor['b']) . " rg\n" .
-          ($bgrcolor ? sprintf('%.3f', $x1) . ' ' . sprintf('%.3f', $y1) . ' ' . sprintf('%.3f', $width) . ' ' . sprintf('%.3f', $height) . " re f\n" : '') .
-          sprintf('%.3f', $linecolor['r']) . ' ' . sprintf('%.3f', $linecolor['g']) . ' ' . sprintf('%.3f', $linecolor['b']) . " RG\n" .
-          ($linecolor ? sprintf('%.3f', $x1) . ' ' . sprintf('%.3f', $y1) . ' ' . sprintf('%.3f', $width) . ' ' . sprintf('%.3f', $height) . " re S\n" : '') .
-          sprintf('%.3f', $this->currentColour['r']) . ' ' . sprintf('%.3f', $this->currentColour['g']) . ' ' . sprintf('%.3f', $this->currentColour['b']) ." rg\n" .
-          $this->objects[$this->currentContents]['c'];
+        "\n" . $this->currentLineStyle . "\n" .
+        sprintf('%.3f', $bgrcolor['r']) . ' ' . sprintf('%.3f', $bgrcolor['g']) . ' ' . sprintf('%.3f', $bgrcolor['b']) . " rg\n" .
+        ($bgrcolor ? sprintf('%.3f', $x1) . ' ' . sprintf('%.3f', $y1) . ' ' . sprintf('%.3f', $width) . ' ' . sprintf('%.3f', $height) . " re f\n" : '') .
+        sprintf('%.3f', $linecolor['r']) . ' ' . sprintf('%.3f', $linecolor['g']) . ' ' . sprintf('%.3f', $linecolor['b']) . " RG\n" .
+        ($linecolor ? sprintf('%.3f', $x1) . ' ' . sprintf('%.3f', $y1) . ' ' . sprintf('%.3f', $width) . ' ' . sprintf('%.3f', $height) . " re S\n" : '') .
+        sprintf('%.3f', $this->currentColour['r']) . ' ' . sprintf('%.3f', $this->currentColour['g']) . ' ' . sprintf('%.3f', $this->currentColour['b']) ." rg\n" .
+        $this->objects[$this->currentContents]['c'];
      }
 
     /**

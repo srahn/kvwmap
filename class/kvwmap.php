@@ -109,6 +109,7 @@ class GUI {
 	var $custom_trigger_functions;
 	var $goNotExecutedInPlugins;
 	var $layer;
+	var $lb = '<br>';
 
 	# Konstruktor
 	function __construct($main, $style, $mime_type) {
@@ -122,6 +123,8 @@ class GUI {
 
 		global $log_loginfail;
 		$this->log_loginfail = $log_loginfail;
+
+		$this->lb = php_sapi_name() === 'cli' ? "\n" : '<br>';
 
 		# layout Templatedatei zur Anzeige der Daten
 		if ($main != "") {
@@ -346,7 +349,7 @@ class GUI {
 			date("Y:m:d H:i:s", time()) .
 			' IP: ' . get_remote_ip() .
 			' Port: ' . $_SERVER['REMOTE_PORT'] .
-			' User: ' . $login_name .
+			' User: ' . $this->formvars['login_name'] .
 			' User agent: ' .
 			getenv('HTTP_USER_AGENT')
 		);
@@ -575,7 +578,7 @@ class GUI {
 		$layer = array_reverse($layerset['list']);
 		echo '<div class="dropZone" ondragenter="handleDragEnter(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"></div>';
 		for($i = 0; $i < count($layer); $i++){
-			echo '<div class="dragObject" style="height: 16px;" draggable="true" ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"><span>' . $layer[$i]['Name_or_alias'] . '</span><input name="active_layers[]" type="hidden" value="'.$layer[$i]['layer_id'].'"></div>';
+			echo '<div class="dragObject" style="height: auto" draggable="true" ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"><span>' . $layer[$i]['Name_or_alias'] . '</span><input name="active_layers[]" type="hidden" value="'.$layer[$i]['layer_id'].'"></div>';
 			echo '<div class="dropZone" ondragenter="handleDragEnter(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"></div>';
 		}
 	}
@@ -732,7 +735,7 @@ class GUI {
 							echo '<li><a href="javascript:void(0);" onclick="zoomToMaxLayerExtent(' . $this->formvars['layer_id'] . ')">' . ucfirst($this->FullLayerExtent) . '</a></li>';
 						}
 						if (in_array($layer[0]['connectiontype'], [MS_POSTGIS, MS_WFS]) AND $layer[0]['queryable']) {
-							if ($layer[0]['name'] == LAYERNAME_FLURSTUECKE ) {
+							if (defined('LAYERNAME_FLURSTUECKE') AND $layer[0]['name'] == LAYERNAME_FLURSTUECKE ) {
 								echo '<li><a href="index.php?go=Flurstueck_Auswaehlen&csrf_token=' . $_SESSION['csrf_token'] . '">' . $this->strSearch . '</a></li>';
 							}
 							else {
@@ -1023,6 +1026,50 @@ class GUI {
 	// 	$(\'#group_options_' . $this->formvars['group_id'] . '\').show()
 	// 	';
 	// }
+
+	function getCollectionLayerOptions() {
+		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
+		echo '
+		<div class="layerOptions" id="collection_layer_options_content_' . $this->formvars['collection_layer_id']. '">
+			<div style="position: absolute;top: 0px;right: 0px"><a href="javascript:closeCollectionLayerOptions(\'' . $this->formvars['collection_layer_id'] . '\');" title="Schlie&szlig;en"><img style="border:none" src="' . GRAPHICSPATH . 'exit2.png"></img></a></div>
+			<table width="100%" cellspacing="0" cellpadding="0" style="padding-bottom: 8px">
+				<tr>
+					<td class="layerOptionsHeader">
+						<span class="fett">Optionen</span>
+					</td>
+				</tr>
+				<tr>
+					<td>
+						<ul>
+							<li>
+								<a href="javascript:void(0);" onclick="zoomToMaxCollectionLayerExtent(\'' . $this->formvars['collection_layer_id'] . '\')">' . ucfirst($this->FullCollectionLayerExtent) . '</a>
+							</li>
+						</ul>
+					</td>
+				</tr>
+				<tr>
+					<td align="center">
+						<table cellspacing="0" cellpadding="0">
+							<tr>
+								<td>
+								</td>
+								<td>
+								</td>
+							</tr>
+						</table>
+					</td>
+				</tr>
+			</table>
+		</div>
+		█
+		legend_top = document.getElementById(\'legenddiv\').getBoundingClientRect().top;
+		legend_bottom = document.getElementById(\'legenddiv\').getBoundingClientRect().bottom;
+		posy = document.getElementById(\'collection_options_' . $this->formvars['collection_layer_id'] . '\').getBoundingClientRect().top;
+		if(posy > legend_bottom - 150) posy = legend_bottom - 150;
+		document.getElementById(\'collection_options_content_' . $this->formvars['collection_layer_id'] . '\').style.top = posy - (13 + legend_top);
+		$(\'#collection_layer_options_content_' . $this->formvars['collection_layer_id'] . '\').show()
+		';		
+	}
 
 	function getCollectionOptions() {
 		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
@@ -1333,14 +1380,14 @@ class GUI {
 	}
 
 	function get_group_legend() {
-    # Änderungen in den Gruppen werden gesetzt
-    $this->formvars = $this->user->rolle->setGroupStatus($this->formvars);
-    $this->loadMap('DataBase');
+		# Änderungen in den Gruppen werden gesetzt
+		$this->formvars = $this->user->rolle->setGroupStatus($this->formvars);
+		$this->loadMap('DataBase');
 		for($i = 0; $i < count_or_0($this->layers_replace_scale ?: []); $i++){
 			$this->layers_replace_scale[$i]->set('data', str_replace('$SCALE', $this->map_scaledenom, $this->layers_replace_scale[$i]->data));
 		}
-    echo $this->create_group_legend($this->formvars['group']);
-  }
+		echo $this->create_group_legend($this->formvars['group']);
+	}
 
   function close_group_legend() {
     $this->formvars = $this->user->rolle->setGroupStatus($this->formvars);
@@ -1371,10 +1418,11 @@ class GUI {
 			}
 			$legend .= "</script>";
 		}
-		else{		# Layer in Zeichenreihenfolge in Gruppen
+		else {
+			// Layer in Zeichenreihenfolge in Gruppen
 			$legend = '';
-			foreach($this->groupset as $group){
-				if ($group['obergruppe'] == ''){
+			foreach($this->groupset as $group) {
+				if ($group['obergruppe'] == '') {
 					$legend .= $this->create_group_legend($group['id']);
 				}
 			}
@@ -1382,6 +1430,7 @@ class GUI {
 		$legend .= '<input type="hidden" name="layers" value="'.$this->layer_id_string.'">';
 		$legend .= '<input type="hidden" name="zoom_layer_id" value="">';
 		$legend .= '<input type="hidden" name="zoom_collection_id" value="">';
+		$legend .= '<input type="hidden" name="zoom_collection_layer_id" value="">';
 		return $legend;
   }
 
@@ -1478,8 +1527,12 @@ class GUI {
     return $legend;
 	}
 
-	function create_layer_legend($layer){
-		if (value_of($layer, 'requires') != '' )return;
+	function create_layer_legend($layer) {
+		[$id_value, $id_type] = split_id($layer['layer_id']);
+		$get_options_function = ($id_type === 'collection_layer' ? 'getCollectionLayerOptions' : 'getLayerOptions');
+		if (value_of($layer, 'requires') != '' ) {
+			return;
+		}
 		$visible = $this->check_layer_visibility($layer);
 
 		$legend = '<tr id="legend_' . $layer['layer_id'] . '"><td valign="top">';
@@ -1627,7 +1680,7 @@ class GUI {
 			$legend .= 'id="thema'.$layer['layer_id'].'" name="thema'.$layer['layer_id'].'" disabled="true"></td><td id="legend_layer_' . $layer['layer_id'] . '">';
 			$legend .= '<a ';
 			if ($this->user->rolle->showlayeroptions) {
-				$legend .= ' oncontextmenu="getLayerOptions(' . $layer['layer_id'] . '); return false;"';
+				$legend .= ' oncontextmenu="' . $get_options_function . '(\'' . $layer['layer_id'] . '\'); return false;"';
 			}
 			$legend .= 'class="invisiblelayerlink boldhover" href="javascript:void(0)">';
 			$legend .= '<span class="legend_layer_hidden" ';
@@ -1654,11 +1707,13 @@ class GUI {
 
 	function create_layername_legend($layer){
 		global $layer_status;
+		[$id_value, $id_type] = split_id($layer['layer_id']);
+		$get_options_function = ($id_type === 'collection_layer' ? 'getCollectionLayerOptions' : 'getLayerOptions');
 		$legend = '';
 		$legend .= '<a';
 		# Bei eingeschalteter Rollenoption Layeroptionen anzeigen wird das Optionsfeld mit einem Rechtsklick geöffnet.
 		if ($this->user->rolle->showlayeroptions) {
-			$legend .= ' oncontextmenu="getLayerOptions(' . $layer['layer_id'] . '); return false;"';
+			$legend .= ' oncontextmenu="' . $get_options_function . '(\'' . $layer['layer_id'] . '\'); return false;"';
 		}
 		$legend .= ' class="visiblelayerlink ' . ($layer['metalink']? 'metalink' : '') . ' ' . $layer['status'] . ' boldhover" href="javascript:void(0)">';
 		$legend .= '<span ';
@@ -1674,11 +1729,11 @@ class GUI {
 		if ($layer['aktivstatus'] == 1 and $this->user->rolle->showlayeroptions) {
 			$legend .= '&nbsp';
 			if ($layer['rollenfilter'] != '') {
-				$legend .= '<a href="javascript:void(0)" onclick="getLayerOptions('.$layer['layer_id'] . ')">
+				$legend .= '<a href="javascript:void(0)" onclick="' . $get_options_function . '(\''.$layer['layer_id'] . '\')">
 					<i class="fa fa-filter button layerOptionsIcon" title="' . $layer['rollenfilter'] . '"></i>
 				</a>';
 			}
-			$legend .= '<a href="javascript:void(0)" onclick="getLayerOptions(' . $layer['layer_id'] . ')">
+			$legend .= '<a href="javascript:void(0)" onclick="' . $get_options_function . '(\'' . $layer['layer_id'] . '\')">
 				<i class="fa fa-bars pointer button layerOptionsIcon" title="'.$this->layerOptions.'"></i>
 			</a>';
 		}
@@ -1935,17 +1990,25 @@ class GUI {
 		}
 	}
 
-	function list_subgroups($groupid){
+	function list_subgroups($groupid) {
 		$subgroups = '';
-		if($groupid != ''){
-			$group = $this->groupset[$groupid];
-			if(value_of($group, 'untergruppen') != ''){
-				foreach($group['untergruppen'] as $untergruppe){
-					$subgroups .= ', '.$this->list_subgroups($untergruppe);
+		if ($groupid != '') {
+			[$id_value, $id_type] = split_id($groupid);
+			if ($id_type === 'layer') {
+				$group = $this->groupset[$groupid];
+				if (value_of($group, 'untergruppen') != '') {
+					foreach($group['untergruppen'] as $untergruppe) {
+						[$id_value, $id_type] = split_id($untergruppe);
+						if ($id_type === 'layer') {
+							$subgroups .= ', ' . $this->list_subgroups($untergruppe);
+						}
+					}
+					return $groupid.$subgroups;
 				}
-				return $groupid.$subgroups;
+				else {
+					return $groupid;
+				}
 			}
-			else return $groupid;
 		}
 	}
 
@@ -2044,7 +2107,7 @@ class GUI {
 	 * @param Boolean $strict_layer_name Optional Parameter. Wenn true wird die Layervariable name immer mit dem Layerattribute Name gesetzt
 	 *  																 unabhängig ob in der Stelle die Verwendung von alias für Layer gesetzt ist.
 	 */
-  function loadMap($loadMapSource, $layerset = array(), $strict_layer_name = false) {
+  function loadMap($loadMapSource, $layerset = array(), $strict_layer_name = false, $saved_layer_ids = array()) {
 		$this->group_has_active_layers = array();
     $this->debug->write("<p>Funktion: loadMap('" . $loadMapSource . ")",4);
     switch ($loadMapSource) {
@@ -2224,12 +2287,15 @@ class GUI {
 				  exit;
 				}
 				else {
+					$min_diff = ($this->user->rolle->epsg_code == 4326 ? 0.0001 : 1);
 					if ($this->user->rolle->oGeorefExt->minx < $this->Stelle->MaxGeorefExt->minx)			$this->user->rolle->oGeorefExt->minx = $this->Stelle->MaxGeorefExt->minx;
 					if ($this->user->rolle->oGeorefExt->miny < $this->Stelle->MaxGeorefExt->miny)			$this->user->rolle->oGeorefExt->miny = $this->Stelle->MaxGeorefExt->miny;
 					if ($this->user->rolle->oGeorefExt->maxx > $this->Stelle->MaxGeorefExt->maxx)			$this->user->rolle->oGeorefExt->maxx = $this->Stelle->MaxGeorefExt->maxx;
 					if ($this->user->rolle->oGeorefExt->maxy > $this->Stelle->MaxGeorefExt->maxy)			$this->user->rolle->oGeorefExt->maxy = $this->Stelle->MaxGeorefExt->maxy;
 					if ($this->user->rolle->oGeorefExt->maxx <= $this->user->rolle->oGeorefExt->minx) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + 1;
 					if ($this->user->rolle->oGeorefExt->maxy <= $this->user->rolle->oGeorefExt->miny) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + 1;
+					if ($this->user->rolle->oGeorefExt->maxx - $this->user->rolle->oGeorefExt->minx < $min_diff) $this->user->rolle->oGeorefExt->maxx = $this->user->rolle->oGeorefExt->minx + $min_diff;
+					if ($this->user->rolle->oGeorefExt->maxy - $this->user->rolle->oGeorefExt->miny < $min_diff) $this->user->rolle->oGeorefExt->maxy = $this->user->rolle->oGeorefExt->miny + $min_diff;
 					if (value_of($this->formvars, 'go') != 'OWS') {
 						$map->setextent($this->user->rolle->oGeorefExt->minx,$this->user->rolle->oGeorefExt->miny,$this->user->rolle->oGeorefExt->maxx,$this->user->rolle->oGeorefExt->maxy);
 					}
@@ -2318,6 +2384,7 @@ class GUI {
         $reference_map->reference->status = MS_ON;
 				$reference_map->reference->color->setRGB(-1,-1,-1);
 				$reference_map->reference->outlinecolor->setRGB(255,0,0);
+				$reference_map->selectOutputFormat('png');
 
         # Scalebarobject
         $map->scalebar->status = MS_ON;
@@ -2347,7 +2414,7 @@ class GUI {
 				// echo '<p>Alle Gruppen: ' . print_r($this->groupset, true);
 
 				# Filter für read_Layer
-				$mapDB->nurAktiveLayer = $this->user->rolle->hide_deactivated_layers ?? value_of($this->formvars, 'nurAktiveLayer');
+				$mapDB->nurAktiveLayer = ($this->user->rolle->hide_deactivated_layers OR value_of($this->formvars, 'nurAktiveLayer'));
 				$mapDB->nurAufgeklappteLayer = value_of($this->formvars, 'nurAufgeklappteLayer');
 				$mapDB->nurFremdeLayer = value_of($this->formvars, 'nurFremdeLayer');
 				$mapDB->nurNameLike = value_of($this->formvars, 'nurNameLike');
@@ -2369,6 +2436,13 @@ class GUI {
 					$layerset['list'] = array_merge($layerset['list'], $rollenlayer);
 					$layerset['anzLayer'] = count($layerset['list']);
 				}
+
+				if (count($saved_layer_ids) > 0) {
+					foreach ($layerset['list'] as $key => $layer) {
+						$layerset['list'][$key]['aktivstatus'] = (in_array($layer['layer_id'], $saved_layer_ids) ? 1 : 0);
+					}
+				}
+
 				unset($this->layer_ids_of_group);		# falls loadmap zweimal aufgerufen wird
 				$layerset['layer_group_has_legendorder'] = array();
 				$this->error_message = '';
@@ -2507,10 +2581,9 @@ class GUI {
 		$layer->type = $layerset['datentyp'];
 		$layer->group = sonderzeichen_umwandeln($layerset['gruppenname']);
 
-		if(value_of($layerset, 'errorstatus') != ''){
+		if (value_of($layerset, 'errorstatus') != '') {
 			$layerset['aktivstatus'] = 0;
 		}
-
 
 		//---- wenn die Layer einer eingeklappten Gruppe nicht in der Karte //
 		//---- dargestellt werden sollen, muß hier bei aktivStatus != 1 //
@@ -2521,7 +2594,6 @@ class GUI {
 		else{
 			$layer->status = 1;
 		}
-
 		// # fremde Layer werden auf Verbindung getestet
 		// if ($layerset['aktivstatus'] != 0 AND $layerset['connectiontype'] == 6) {
 		// 	$credentials = $this->pgdatabase->get_credentials($layerset['connection_id']);
@@ -2547,25 +2619,26 @@ class GUI {
 			}
 		}
 
-		if(!$this->noMinMaxScaling AND value_of($layerset, 'minscale') >= '0') {
-			if($this->map_factor != ''){
-				$layer->minscaledenom = $layerset['minscale']/$this->map_factor*1.414;
+		if (!$this->noMinMaxScaling AND value_of($layerset, 'minscale') >= '0') {
+			if ($this->map_factor != '') {
+				$layer->minscaledenom = $layerset['minscale'] / $this->map_factor * 1.414;
 			}
-			else{
+			else {
 				$layer->minscaledenom = $layerset['minscale'];
 			}
 		}
-		if(!$this->noMinMaxScaling AND value_of($layerset, 'maxscale') > 0) {
-			if($this->map_factor != ''){
-				$layer->maxscaledenom = $layerset['maxscale']/$this->map_factor*1.414;
+		if (!$this->noMinMaxScaling AND value_of($layerset, 'maxscale') > 0) {
+			if ($this->map_factor != '') {
+				$layer->maxscaledenom = $layerset['maxscale'] / $this->map_factor * 1.414;
 			}
-			else{
+			else {
 				$layer->maxscaledenom = $layerset['maxscale'];
 			}
 		}
+
 		$layer->setProjection('+init=epsg:' . $layerset['epsg_code']); # recommended
-		if ($layerset['connection']!='') {
-			if($layerset['connectiontype'] == 7) { # WMS-Layer
+		if ($layerset['connection'] != '') {
+			if ($layerset['connectiontype'] == 7) { # WMS-Layer
 				# $layerset['connection'] .= '&SERVICE=WMS'; # Das kann zu Fehler führen. MapServer setzt selber SERVICE=WMS
 				if ($this->map_factor != '') {
 					if ($layerset['printconnection']!=''){
@@ -3511,7 +3584,7 @@ class GUI {
 
   # Speichert die Daten des MapObjetes in Datei oder Datenbank und den Extent in die Rolle
   function saveMap($saveMapDestination) {
-		if ($saveMapDestination=='') {
+		if ($saveMapDestination == '') {
       $saveMapDestination = SAVEMAPFILE;
     }
     if ($saveMapDestination != '') {
@@ -3700,7 +3773,7 @@ class GUI {
 				$img_refmap->saveImage();
 				$image = ob_get_clean();
 			}
-      $this->img['referenzkarte'] = 'data:image/jpg;base64,'.base64_encode($image);
+			$this->img['referenzkarte'] = 'data:image/png;base64,'.base64_encode($image);
       $this->Lagebezeichung=$this->getLagebezeichnung($this->user->rolle->epsg_code);
     }
 	}
@@ -3986,6 +4059,7 @@ class GUI {
 		$sql = str_replace('=<requires>', '= <requires>', $sql);
 		for ($i = 0; $i < count($attributenames); $i++) {
 			$value = ($attributevalues[$i] != '' ? "'" . $attributevalues[$i] . "'" : 'NULL');
+			$sql = str_replace('!= <requires>' . $attributenames[$i] . '</requires>', " NOT IN (" . $value . ")", $sql);
 			$sql = str_replace('= <requires>' . $attributenames[$i] . '</requires>', " IN (" . $value . ")", $sql);
 			$sql = str_replace('<requires>' . $attributenames[$i] . '</requires>', $value, $sql);	# fallback
 		}
@@ -4869,6 +4943,7 @@ class GUI {
 		$sql = str_replace('=<requires>', '= <requires>', $sql);
 		for ($i = 0; $i < count($attributenames); $i++) {
 			$value = ($attributevalues[$i] != '' ? "'" . $attributevalues[$i] . "'" : 'NULL');
+			$sql = str_replace('!= <requires>' . $attributenames[$i] . '</requires>', " NOT IN (" . $value . ")", $sql);
 			$sql = str_replace('= <requires>' . $attributenames[$i] . '</requires>', " IN (" . $value . ")", $sql);
 			$sql = str_replace('<requires>' . $attributenames[$i] . '</requires>', $value, $sql);	# fallback
 			if ($this->formvars['attribute'] == $attributenames[$i]) {
@@ -5458,7 +5533,7 @@ class GUI {
     $mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
     $layer = $mapDB->get_layersfromgroup($this->formvars['group_id']);
     echo '<select name="alllayer" size="6" multiple style="width:300px">';
-    for($i=0; $i < count($layer["Bezeichnung"]); $i++){
+    for ($i=0; $i < count_or_0($layer["Bezeichnung"]); $i++){
       echo '<option selected title="'.str_replace(' ', '&nbsp;', $layer["Bezeichnung"][$i]).'" value="'.$layer["ID"][$i].'">'.$layer["Bezeichnung"][$i].'</option>';
     }
     echo '</select>';
@@ -5821,6 +5896,10 @@ class GUI {
 			case "save_all_layer_attributes" : {
 				$this->save_all_layer_attributes();
 			} break;
+			case "leere_Filter_neu_schreiben" : {
+				$this->leere_Filter_neu_schreiben();
+				$this->showAdminFunctions();
+			} break;
 			case "custom"	: {
 				$admin_function_file = WWWROOT . CUSTOM_PATH . 'layouts/adminfunctions.php';
 				if (file_exists($admin_function_file)) {
@@ -5832,14 +5911,61 @@ class GUI {
 			} break;
 			case "create_inserts_from_dataset" : {
 				$inserts_file = LOGPATH . 'inserts_from_dataset.sql';
-	#				echo $this->administration->create_inserts_from_dataset($this->formvars['schema'], $this->formvars['table'], $this->formvars['where']);
-
+				// echo $this->administration->create_inserts_from_dataset($this->formvars['schema'], $this->formvars['table'], $this->formvars['where']);
 				file_put_contents($inserts_file, $this->administration->create_inserts_from_dataset($this->formvars['schema'], $this->formvars['table'], $this->formvars['where']));
 				header("Content-type:application/pdf");
 				header("Content-Disposition:attachment; filename=" . $this->formvars['schema'] . "-" . $this->formvars['table'] . "-" . $this->formvars['where'] . ".sql");
 				readfile($inserts_file);
-
 				exit;
+			} break;
+			case "search_table_usages" : {
+				if ($this->formvars['search_type'] === 'table') {
+					$schemas = array('mvbio', 'archiv');
+					switch ($this->formvars['search_range']) {
+						case "layer_pfad" : {
+							$response = $this->administration->search_in_layer_pfad($this->formvars['search_term']);
+						} break;
+						case "layer_data" : {
+							$response = $this->administration->search_in_layer_data($this->formvars['search_term']);
+						} break;
+						case "layer_maintable" : {
+							$response = $this->administration->search_in_layer_maintable($this->formvars['search_term']);
+						} break;
+						case "attribute_options" : {
+							$response = $this->administration->search_in_attribute_options($this->formvars['search_term']);
+						} break;
+						case "layer_parameter" : {
+							$response = $this->administration->search_in_layer_parameter($this->formvars['search_term']);
+						} break;
+						case "custom_code" : {
+							$response = $this->administration->search_in_custom_code(
+								$this->formvars['search_term'],
+								WWWROOT . APPLVERSION . CUSTOM_PATH . 'layouts/snippets/'
+							);
+						} break;
+						case "views" : {
+							$response = $this->administration->search_in_views($this->formvars['search_term'], $schemas);
+						} break;
+						case "materialized_views" : {
+							$response = $this->administration->search_in_materialized_views($this->formvars['search_term'], $schemas);
+						} break;
+						case "functions" : {
+							$response = $this->administration->search_in_functions($this->formvars['search_term'], $schemas);
+						} break;
+						default : {
+							$response = array(
+								'success' => false,
+								'msg' => 'Kein Suchrange angegeben!'
+							);
+						}
+					};
+					header('Content-Type: application/json');
+					echo json_encode($response);
+					exit;
+				}
+				else {
+					$this->main = 'search_table_usages.php';
+				}
 			} break;
 			default : {
 				$this->showAdminFunctions();
@@ -5853,12 +5979,20 @@ class GUI {
 		$this->title='Speicherung aller Layerattribute';
 		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
 		$this->layerdaten = $mapDB->get_layers_of_type(MS_POSTGIS, NULL);
-		for ($i = 0; $i < count($this->layerdaten['ID']); $i++) {
-			$layer = $mapDB->get_Layer($this->layerdaten['ID'][$i]);
+		for ($j = 0; $j < count($this->layerdaten['ID']); $j++) {
+			$layer = $mapDB->get_Layer($this->layerdaten['ID'][$j]);
 			if ($layer['pfad'] != '' AND $layer['connectiontype'] == 6) {
 				$this->param['str1'] .= 'Layer: ' . $layer['name'] . '<br>';
 				$layerdb = $mapDB->getlayerdatabase($layer['layer_id'], $this->Stelle->pgdbhost);
 				$attributes = $mapDB->load_attributes($layerdb, $layer['pfad']);
+				$old_attributes = $mapDB->read_layer_attributes($layer['layer_id'], $layerdb, NULL, false, false, false, false);
+				for ($i = 0; $i < count($attributes)-2; $i++) {
+					$attributes[$i]['order'] = $last_order = $old_attributes['order'][$old_attributes['indizes'][$attributes[$i]['name']]] ?: ($last_order +  0.01);
+					$attributes[$i]['default'] = $old_attributes['default'][$old_attributes['indizes'][$attributes[$i]['name']]] ?: $attributes[$i]['default'];
+				}
+				unset($attributes['the_geom']);
+				unset($attributes['the_geom_id']);
+				usort($attributes, 'compare_orders2');
 				$mapDB->save_postgis_attributes($layerdb, $layer['layer_id'], $attributes, '', '');
 				$mapDB->delete_old_attributes($layer['layer_id'], $attributes);
 			}
@@ -5973,6 +6107,10 @@ class GUI {
 		// zoom_to_max_layer_extent
 		if ($this->formvars['zoom_layer_id'] != '') {
 			$this->zoom_to_max_layer_extent($this->formvars['zoom_layer_id']);
+		}
+		// zoom_to_max_collection_layer_extent
+		if (value_of($this->formvars, 'zoom_collection_layer_id') != '') {
+			$this->zoom_to_max_collection_layer_extent($this->formvars['zoom_collection_layer_id']);
 		}
 		// zoom_to_max_collection_extent
 		if (value_of($this->formvars, 'zoom_collection_id') != '') {
@@ -6111,6 +6249,10 @@ class GUI {
 		// zoom_to_max_layer_extent
 		if($this->formvars['zoom_layer_id'] != '') {
 			$this->zoom_to_max_layer_extent($this->formvars['zoom_layer_id']);
+		}
+		// zoom_to_max_collection_layer_extent
+		if (value_of($this->formvars, 'zoom_collection_layer_id') != '') {
+			$this->zoom_to_max_collection_layer_extent($this->formvars['zoom_collection_layer_id']);
 		}
 		// zoom_to_max_collection_extent
 		if (value_of($this->formvars, 'zoom_collection_id') != '') {
@@ -6315,6 +6457,7 @@ class GUI {
 	}
 
 	function zoomto_selected_datasets(){
+		$this->main = 'map.php';
     $dbmap = new db_mapObj($this->Stelle->id, $this->user->id);
     $layerdb = $dbmap->getlayerdatabase($this->formvars['chosen_layer_id'], $this->Stelle->pgdbhost);
 		if ($this->formvars['chosen_layer_id'] > 0) {
@@ -6337,6 +6480,12 @@ class GUI {
         $oids[] = $element[3];
       }
     }
+		if (empty($oids) AND $this->qlayerset[0]['shape']) {
+			# es wurden keine Checkboxen aus einer Sachdatenanzeige übergeben, sondern vorher eine Suche gemacht
+			foreach($this->qlayerset[0]['shape'] as $dataset) {
+				$oids[] = $dataset[$layerset[0]['maintable'] . '_oid'];
+			}
+		}
 		if($this->formvars['klass_'.$this->formvars['chosen_layer_id']] AND $this->formvars['no_query'] != true){
 			$this->last_query = $this->user->rolle->get_last_query($this->formvars['chosen_layer_id']);
 			$this->formvars['no_output'] = true;		# damit der Aufruf von output() verhindert wird
@@ -6349,7 +6498,7 @@ class GUI {
 		$this->loadMap('DataBase');
     if ($oids != '') {
       # Polygon abfragen und Extent setzen
-      $rect = $dbmap->zoomToDatasets($oids, $layerset[0], $this->formvars['layer_columnname'], 10, $layerdb, $this->user->rolle->epsg_code, $this->Stelle);
+      $rect = $dbmap->zoomToDatasets($oids, $layerset[0], $layerset[0]['attributes']['the_geom'], 10, $layerdb, $this->user->rolle->epsg_code, $this->Stelle);
       $this->map->setextent($rect->minx,$rect->miny,$rect->maxx,$rect->maxy);
 	    if (MAPSERVERVERSION > 600) {
 				$this->map_scaledenom = $this->map->scaledenom;
@@ -6508,7 +6657,7 @@ class GUI {
 		$this->formvars['data'] = $datastring;
 		$this->formvars['query'] = $select;
 		$this->formvars['datentyp'] = $layerset[0]['datentyp'];
-		$this->formvars['classitem'] = ($auto_class_attribute != ''? $layerset[0]['classitem'] : NULL);
+		$this->formvars['classitem'] = $layerset[0]['classitem'];
 		$this->formvars['connectiontype'] = 6;
 		if ($layerset[0]['labelitem'] != 'Cluster_FeatureCount') {
 			$this->formvars['labelitem'] = $layerset[0]['labelitem'];
@@ -6559,7 +6708,7 @@ class GUI {
 			}
 		}
 		else{         # selektieren (eigenen Style verwenden)
-			$class_ids = $dbmap->getClassIdsFromObjects($select, $layerset[0]['layer_id'], $layerset[0]['classitem']);
+			$class_ids = $dbmap->getClassIdsFromObjects($layerdb, $select, $layerset[0]['layer_id'], $layerset[0]['classitem']);
 			foreach ($class_ids as $class_id) {
 				$dbmap->copyClass($class_id, -$layer_id);
 			}
@@ -6738,6 +6887,9 @@ class GUI {
 
 			# Fonts auslesen
 			$this->Document->fonts = $this->Document->get_fonts();
+			$this->Document->ttffonts = array_values(array_filter($this->Document->fonts, function ($font) {
+				return strtolower(pathinfo($font['value'], PATHINFO_EXTENSION)) === 'ttf';
+			}));
 			$this->Document->din_formats = $this->Document->get_din_formats();
 
 			if($this->Document->selectedframe[0]['headsrc'] != '' && file_exists(DRUCKRAHMEN_PATH.basename($this->Document->selectedframe[0]['headsrc']))){
@@ -6983,6 +7135,10 @@ class GUI {
 		// zoom_to_max_layer_extent
 		if ($this->formvars['zoom_layer_id'] != '') {
 			$this->zoom_to_max_layer_extent($this->formvars['zoom_layer_id']);
+		}
+		// zoom_to_max_collection_layer_extent
+		if (value_of($this->formvars, 'zoom_collection_layer_id') != '') {
+			$this->zoom_to_max_collection_layer_extent($this->formvars['zoom_collection_layer_id']);
 		}
 		// zoom_to_max_collection_extent
 		if (value_of($this->formvars, 'zoom_collection_id') != '') {
@@ -8511,7 +8667,13 @@ class GUI {
 			$layer = $this->map->getLayer($i);
 			$layer->name = sonderzeichen_umwandeln($layer->name);
 			$layer->metadata->set("ows_title", $layer->name);
-			$layer->metadata->set("ows_extent", implode(', ', $bb));
+			$rect = rectObj($bb[0], $bb[1], $bb[2], $bb[3]);
+			if ($layer->metadata->get('ows_srs') != 'EPSG:' . $this->user->rolle->epsg_code){
+				$projFROM = new projectionObj("init=epsg:" . $this->user->rolle->epsg_code);
+				$projTO = new projectionObj("init=" . $layer->metadata->get('ows_srs'));
+				$rect->project($projFROM, $projTO);
+			}
+			$layer->metadata->set("ows_extent", round($rect->minx) . ' ' . round($rect->miny) . ' ' . round($rect->maxx) . ' ' . round($rect->maxy));
 			$layer->metadata->set("ows_srs", OWS_SRS . ' EPSG:3857');
 			$this->exportierte_layer[] = $layer->name;
 		}
@@ -9048,6 +9210,12 @@ class GUI {
 			$this->layerdata['labelitems'] = $layer_labelitems->find_where('layer_id = ' . $this->formvars['selected_layer_id'], '"order"');
 			$layer_updatecycles = new PgObject($this, 'kvwmap', 'layer_updatecycles');
 			$this->layerdata['updatecycles'] = $layer_updatecycles->find_where('', 'id');
+			$layer_geographic_identifiers = new PgObject($this, 'kvwmap', 'layer_geographic_identifiers');
+			$this->layerdata['geographic_identifiers'] = $layer_geographic_identifiers->find_where('', 'id');
+			$layer_source_systems = new PgObject($this, 'kvwmap', 'layer_source_systems');
+			$this->layerdata['source_systems'] = $layer_source_systems->find_where('', 'id');
+			$layer_accuracies = new PgObject($this, 'kvwmap', 'layer_accuracies');
+			$this->layerdata['accuracies'] = $layer_accuracies->find_where('', 'id');
 			$this->layerdata['charts'] = LayerChart::find($this, 'layer_id = ' . $this->formvars['selected_layer_id']);
 			$this->layerdata['datasources'] = DataSource::find_by_layer_id($this, $this->formvars['selected_layer_id']);
 			$this->layerdata['datasource_ids'] = array_map(function($datasource) { return $datasource->get('id'); }, $this->layerdata['datasources']);
@@ -9134,7 +9302,12 @@ class GUI {
 
   function Klasseneditor_KlasseLoeschen(){
     $mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
-    $mapDB->delete_Class($this->formvars['class_id']);
+		if (!is_array($this->formvars['class_id'])) {
+			$this->formvars['class_id'] = [$this->formvars['class_id']];
+		}
+		foreach ($this->formvars['class_id'] as $class_id) {
+    	$mapDB->delete_Class($class_id);
+		}
     $this->Klasseneditor();
   }
 
@@ -9162,7 +9335,7 @@ class GUI {
     $end = strrpos($this->layerdata['data'], ')');
     $data_sql = substr($this->layerdata['data'], $begin, $end - $begin);
 
-		$classification_params = $mapDB->get_layer_params_layer(NULL, $this->formvars['selected_layer_id'], 'classification');
+		$classification_params = $mapDB->get_layer_params_layer(NULL, [$this->formvars['selected_layer_id']], 'classification');
 		if (!empty($classification_params)) {
 			foreach ($classification_params as $classification_param) {
 				$params[$classification_param['key']] = $this->formvars['options_layer_parameter_' . $classification_param['key']];
@@ -9563,6 +9736,29 @@ class GUI {
 			'success' => true,
 			'msg' => 'Map-Datei ' . WMS_MAPFILE_PATH . $mapfile . ' und Wrapper-Datei ' . $wrapperfile . ' gelöscht.'
 		);
+	}
+
+	function get_all_labelitems() {
+		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
+		$layerdb = $mapDB->getlayerdatabase($this->formvars['layer_id'], $this->Stelle->pgdbhost);
+		$data_attributes = $mapDB->getDataAttributes($layerdb, $this->formvars['layer_id']);
+		foreach ($data_attributes as $data_attribute) {
+			if (is_array($data_attribute) AND array_key_exists('name', $data_attribute) AND $data_attributes['the_geom'] != $data_attribute['name']) {
+				echo '
+				<tr>
+					<td>
+						<input name="labelitems_name[]" type="text" value="' . $data_attribute['name'] . '" size="25" maxlength="100">
+					</td>
+					<td>
+						<input name="labelitems_alias[]" type="text" value="' . $data_attribute['name'] . '" size="25" maxlength="100">
+					</td>
+					<td>
+						<i class="fa fa-times" style="color: gray; cursor: pointer" onclick="this.closest(\'tr\').remove();"></i>
+					</td>
+				</tr>
+				';
+			}
+		}
 	}
 
   /**
@@ -9975,7 +10171,7 @@ class GUI {
 		$this->output();
 	}
 
-	function collection_editor() {
+	function Collection_Formular() {
 		include_once(CLASSPATH . 'Collection.php');
 		$this->sanitize([
 			'selected_collection_id' => 'int'
@@ -9985,25 +10181,21 @@ class GUI {
 			$this->add_message('error', $result['msg']);
 		}
 		$this->collection = $result['collection'];
-		$this->main = 'collection_editor.php';
+		$this->main = 'Collection_Formular.php';
 		$this->output();
 	}
 
-	function collection_save($collection) {
+	/**
+	 * pkweiter
+	 */
+	function Collection_Update($collection) {
+		include(LAYOUTPATH . 'languages/collection_formular_' . rolle::$language . '.php');
 		$collection->data = formvars_strip($this->formvars, array('id', 'bezeichnung', 'group_id', 'filter', 'extent'), 'keep');
 		$results = $collection->validate();
 		if (empty($results)) {
-			if ($collection->get_id() == '') {
-				$results = $collection->create();
-				if ($results['success']) {
-					$results['msg'] = $strCollectionSaveSuccessMsg;
-				}
-			}
-			else {
-				$results = $collection->update();
-				if ($results['success']) {
-					$results['msg'] = $strCollectionUpdateSuccessMsg;
-				}
+			$results = $collection->update();
+			if ($results['success']) {
+				$results['msg'] = $strCollectionUpdateSuccessMsg;
 			}
 		}
 		else {
@@ -10021,7 +10213,7 @@ class GUI {
 		return $results;
 	}
 
-	function collection_delete() {
+	function Collection_Delete() {
 		include_once(CLASSPATH . 'Collection.php');
 		$this->sanitize([
 			'selected_collection_id' => 'int'
@@ -10032,12 +10224,18 @@ class GUI {
 		}
 		$this->collection = $result['collection'];
 		$this->collection->delete();
+		rolle::clear_groups2rolle($this->pgdatabase);
 		$this->collections_anzeigen();
 	}
 
+	/**
+	 * Funktion läd ein collections object und zeigt es in einem Formular an mit dem man
+	 * das Objekt über den case Collection_Anlegen in der Datenbank erzeugen kann.
+	 */
 	function collection_neu() {
 		include_once(CLASSPATH . 'Collection.php');
 		if ($this->formvars['selected_collection_id'] != '') {
+			// lade vorhandene Collection (zum kopieren geeignet)
 			$result = $this->collection = Collection::find_by_id($this, $this->formvars['selected_collection_id']);
 			if (!$result['success']) {
 				return $result;
@@ -10045,20 +10243,25 @@ class GUI {
 			$this->collection = $result['collection'];
 		}
 		else {
+			// lade eine neue Collection
 			$this->collection = new Collection($this);
 			$this->collection->setKeysFromTable();
 			if ($this->formvars['selected_group_id'] != '') {
+				// übernehme die Werte von der ausgewählten Layergruppe
 				include_once(CLASSPATH . 'LayerGroup.php');
 				$this->layer_group = LayerGroup::find_by_id($this, $this->formvars['selected_group_id']);
 				$this->collection->set('bezeichnung', $this->layer_group->get('gruppenname'));
 				$this->collection->set('group_id', $this->layer_group->get('obergruppe'));
+				$this->collection->set('filter', $this->layer_group->get('filter'));
 				$this->collection->set('collection_layer_group_id', $this->layer_group->get_id());
 				$this->collection->set('only_with_content', 'false');
 				$this->collection->set('stelle_id', $this->Stelle->id);
-				}
+			}
 			else {
+				// übernehme die Werte aus den Formularvariablen
 				$this->collection->set('bezeichnung', $this->formvars['bezeichnung']);
 				$this->collection->set('group_id', $this->formvars['group_id']);
+				$this->collection->set('filter', $this->formvars['filter']);
 				$this->collection->set('collection_layer_group_id', $this->formvars['collection_layer_group_id']);
 				$this->collection->set('only_with_content', $this->formvars['only_with_content'] === 'true');
 				$this->collection->set('stelle_id', $this->formvars['stelle_id']);
@@ -10216,38 +10419,46 @@ class GUI {
 	}
 
 	function invitation_send_email($invitation) {
-		if (MAILMETHOD == 'PHPMailer' AND file_exists(WWWROOT. APPLVERSION . THIRDPARTY_PATH . 'PHPMailer/src/PHPMailer.php')) {
-			$mail = mail_att(PUBLISHERNAME, MAILREPLYADDRESS, $invitation->get('email'), null, MAILREPLYADDRESS, $invitation->get_subject(), $invitation->get_body(), '', 'PHPMailer', MAILSMTPSERVER, MAILSMTPPORT, $invitation->get('vorname') . ' ' . $invitation->get('name'), PUBLISHERNAME);
-			if (!$mail) {
-				$this->add_message('error', 'Fehler beim Versenden der Einladungs E-Mail.<br>Fehler: ' . $mail->ErrorInfo);
+		if ($this->formvars['send_email']) {
+			if (MAILMETHOD == 'PHPMailer' AND file_exists(WWWROOT. APPLVERSION . THIRDPARTY_PATH . 'PHPMailer/src/PHPMailer.php')) {
+				$mail = mail_att(PUBLISHERNAME, MAILREPLYADDRESS, $invitation->get('email'), null, MAILREPLYADDRESS, $invitation->get_subject(), $invitation->get_body(), '', 'PHPMailer', MAILSMTPSERVER, MAILSMTPPORT, $invitation->get('vorname') . ' ' . $invitation->get('name'), PUBLISHERNAME);
+				if (!$mail) {
+					$this->add_message('error', 'Fehler beim Versenden der Einladungs E-Mail.<br>Fehler: ' . $mail->ErrorInfo);
+				}
+				else {
+					$this->add_message('info', 'Neuer Nutzer ist vorgemerkt.<br>Einladung erfolgreich per E-Mail gesendet an ' . $invitation->get('email'));
+				}
 			}
 			else {
-				$this->add_message('info', 'Neuer Nutzer ist vorgemerkt.<br>Einladung erfolgreich per E-Mail gesendet an ' . $invitation->get('email'));
+			$result = mail_att(
+					PUBLISHERNAME, // from_name
+					MAILREPLYADDRESS, // from_email
+					$invitation->get('email'),
+					NULL, // cc_email
+					MAILREPLYADDRESS, // reply_email
+					$invitation->get_subject(),
+					$invitation->get_body(), // message
+					'', // attachment
+					MAILMETHOD, // mode
+					MAILSMTPSERVER,
+					MAILSMTPPORT,
+					$invitation->get('vorname') . ' ' . $invitation->get('name'),
+					PUBLISHERNAME
+				);
+
+				if ($result === 1) {
+					$this->add_message('notice', 'E-Mail erfolgreich in der Queue im Ordner: ' . MAILQUEUEPATH . ' abgelegt.');
+				}
+				else {
+					$this->add_message('info','Neuer Nutzer ist vorgemerkt.<br>Zum Einladen per E-Mail<br>klicken Sie <a href="mailto:' . $invitation->mailto_text() . '">hier</a>!<br>Die E-Mail enthält den Link zur Einladung.');
+				}
 			}
 		}
 		else {
-     $result = mail_att(
-        PUBLISHERNAME, // from_name
-        MAILREPLYADDRESS, // from_email
-        $invitation->get('email'),
-        NULL, // cc_email
-        MAILREPLYADDRESS, // reply_email
-        $invitation->get_subject(),
-        $invitation->get_body(), // message
-        '', // attachment
-        MAILMETHOD, // mode
-        MAILSMTPSERVER,
-        MAILSMTPPORT,
-        $invitation->get('vorname') . ' ' . $invitation->get('name'),
-				PUBLISHERNAME
-    	);
-
-			if ($result === 1) {
-				$this->add_message('notice', 'E-Mail erfolgreich in der Queue im Ordner: ' . MAILQUEUEPATH . ' abgelegt.');
-			}
-			else {
-				$this->add_message('info','Neuer Nutzer ist vorgemerkt.<br>Zum Einladen per E-Mail<br>klicken Sie <a href="mailto:' . $invitation->mailto_text() . '">hier</a>!<br>Die E-Mail enthält den Link zur Einladung.');
-			}
+			$this->add_message('info', 'Neuer Nutzer ist vorgemerkt.<br>
+				Zum Einladen per E-Mail<br>
+				klicken Sie <a href="mailto:' . $invitation->mailto_text() . '">hier</a>!<br>
+				Die E-Mail enthält den Link zur Einladung.');
 		}
 	}
 
@@ -10399,8 +10610,15 @@ class GUI {
 		switch ($layerset[0]['connectiontype']) {
 			case MS_POSTGIS : {
 				$layerdb = $mapDB->getlayerdatabase($this->formvars['selected_layer_id'], $this->Stelle->pgdbhost);
-				$layerset[0]['pfad'] = $this->formvars['query'] ?: $layerset[0]['pfad'];	// $this->formvars['query'] ist optional, falls man query vom Layer angepasst verwenden will
+				// $layerset[0]['pfad'] = $this->formvars['query'] ?: $layerset[0]['pfad'];	// $this->formvars['query'] ist optional, falls man query vom Layer angepasst verwenden will
 				$privileges = $this->Stelle->get_attributes_privileges($this->formvars['selected_layer_id']);
+				if ($this->formvars['selected_attributes'] != '') {
+					$privileges['attributenames'] = array();
+					$selected_attributes = explode(',', $this->formvars['selected_attributes']);
+					foreach ($selected_attributes AS $attribute) {
+						$privileges['attributenames'][] = $attribute;
+					}
+				}
 				$layerset[0]['attributes'] = $mapDB->read_layer_attributes($this->formvars['selected_layer_id'], $layerdb, $privileges['attributenames'], false, true);
 				if ($layerset[0]['maintable'] == '') {		# ist z.B. bei Rollenlayern der Fall
 					$layerset[0]['maintable'] = $layerset[0]['attributes']['table_name'][$layerset[0]['attributes']['the_geom']];
@@ -10501,12 +10719,20 @@ class GUI {
 									case 'IN' : case 'NOT IN' : {
 										$parts = explode('|', $value);
 										for($j = 0; $j < count($parts); $j++){
-											if(substr($parts[$j], 0, 1) != '\''){$parts[$j] = '\''.$parts[$j];}
-											if(substr($parts[$j], -1) != '\''){$parts[$j] = $parts[$j].'\'';}
+											if ($parts[$j] != '') {
+												if (substr($parts[$j], 0, 1) != '\''){$parts[$j] = '\''.$parts[$j];}
+												if (substr($parts[$j], -1) != '\''){$parts[$j] = $parts[$j].'\'';}
+											}
+											else {
+												$parts[$j] = "''";
+												$is_null = ($operator == 'IN'? ' OR ' : ' AND ') . $attr . ' IS NULL';
+											}
 										}
 										$instring = implode(',', $parts);
-										if($layerset[0]['attributes']['type'][$i] != 'bool')$attr = 'CAST('.$attr.' AS TEXT)';
-										$sql_where .= ' AND ' . $attr . ' ' . $operator . ' (' . $instring . ')';
+										if ($layerset[0]['attributes']['type'][$i] != 'bool') {
+											$attr = 'CAST('.$attr.' AS TEXT)';
+										}
+										$sql_where .= ' AND ' . $attr . ' ' . $operator . ' (' . $instring . ')' . $is_null;
 										if($value_like != ''){			# Parameter wieder auf die der LIKE-Suche setzen
 											$this->formvars[$prefix.'operator_'.$layerset[0]['attributes']['name'][$i]] = $operator_like;
 											$this->formvars[$prefix.'value_'.$layerset[0]['attributes']['name'][$i]] = $value_like;
@@ -10749,16 +10975,18 @@ class GUI {
 				$username = $layerset[0]['wms_auth_username'];
 				$password = $layerset[0]['wms_auth_password'];
 				$wfs = new wfs($url, $version, $typename, $namespace, $epsg, $username, $password);
+				$wfs->describe_featuretype_request();
+				$wfs->getTargetNamespace();
 				$privileges = $this->Stelle->get_attributes_privileges($this->formvars['selected_layer_id']);
 				$layerset[0]['attributes'] = $mapDB->read_layer_attributes($this->formvars['selected_layer_id'], NULL, $privileges['attributenames'], false, true);
 
 				# Filterstring erstellen
 				for($i = 0; $i < count($layerset[0]['attributes']['name']); $i++){
-				if($this->formvars['value_'.$layerset[0]['attributes']['name'][$i]] != '' OR $this->formvars['operator_'.$layerset[0]['attributes']['name'][$i]] == 'IS NULL' OR $this->formvars['operator_'.$layerset[0]['attributes']['name'][$i]] == 'IS NOT NULL'){
-					$attributenames[] = $layerset[0]['attributes']['name'][$i];
-					$operators[] = $this->formvars['operator_'.$layerset[0]['attributes']['name'][$i]];
-					$values[] = $this->formvars['value_'.$layerset[0]['attributes']['name'][$i]];
-				}
+					if($this->formvars['value_'.$layerset[0]['attributes']['name'][$i]] != '' OR $this->formvars['operator_'.$layerset[0]['attributes']['name'][$i]] == 'IS NULL' OR $this->formvars['operator_'.$layerset[0]['attributes']['name'][$i]] == 'IS NOT NULL'){
+						$attributenames[] = $layerset[0]['attributes']['name'][$i];
+						$operators[] = $this->formvars['operator_'.$layerset[0]['attributes']['name'][$i]];
+						$values[] = $this->formvars['value_'.$layerset[0]['attributes']['name'][$i]];
+					}
 				}
 				$filter = $wfs->create_filter($attributenames, $operators, $values);
 				# Abfrage mit Filter absetzen
@@ -11669,6 +11897,37 @@ class GUI {
 								$this->formvars[$table['formfield'][$i]] = ''; # leeren, for the case weiter_erfassen angehakt
 							} break;
 
+							case ($table['type'][$i] == 'ExifLatLng') : {
+								$document_attribute_name = $attribute_options;
+
+								if (!$exif_data[$document_attribute_name]) {
+									$exif_data[$document_attribute_name] = get_exif_data(get_document_file_path($document_attributes[$form_field_indizes[$document_attribute_name]]['insert'], $doc_path, $doc_url));
+								}
+								if ($exif_data[$document_attribute_name]['success']) {
+									$insert[$table['attributname'][$i]] = ($exif_data[$document_attribute_name]['LatLng'] ? "'" . $exif_data[$document_attribute_name]['LatLng'] . "'" : "NULL");
+								}
+							} break;
+
+							case ($table['type'][$i] == 'ExifRichtung') : {
+								$document_attribute_name = $attribute_options;
+								if (!$exif_data[$document_attribute_name]) {
+									$exif_data[$document_attribute_name] = get_exif_data(get_document_file_path($document_attributes[$form_field_indizes[$document_attribute_name]]['insert'], $doc_path, $doc_url));
+								}
+								if ($exif_data[$document_attribute_name]['success']) {
+									$insert[$table['attributname'][$i]] = ($exif_data[$document_attribute_name]['Richtung'] ? $exif_data[$document_attribute_name]['Richtung'] : "NULL");
+								}
+							} break;
+
+							case ($table['type'][$i] == 'ExifErstellungszeit') : {
+								$document_attribute_name = $attribute_options;
+								if (!$exif_data[$document_attribute_name]) {
+									$exif_data[$document_attribute_name] = get_exif_data(get_document_file_path($document_attributes[$form_field_indizes[$document_attribute_name]]['insert'], $doc_path, $doc_url));
+								}
+								if ($exif_data[$document_attribute_name]['success']) {
+									$insert[$table['attributname'][$i]] = ($exif_data[$document_attribute_name]['Erstellungszeit']  ? "'" . $exif_data[$document_attribute_name]['Erstellungszeit'] . "'" : "NULL");
+								}
+							} break;							
+
 							case (
 								$table['saveable'][$i] AND
 								$table['type'][$i] != 'SubFormPK' AND
@@ -11707,37 +11966,6 @@ class GUI {
 									};
 
 									$insert[$table['attributname'][$i]] = "'" . $this->formvars[$table['formfield'][$i]] . "'"; # Typ "normal"
-								}
-							} break;
-
-							case ($table['type'][$i] == 'ExifLatLng') : {
-								$document_attribute_name = $attribute_options;
-
-								if (!$exif_data[$document_attribute_name]) {
-									$exif_data[$document_attribute_name] = get_exif_data(get_document_file_path($document_attributes[$form_field_indizes[$document_attribute_name]]['insert'], $doc_path, $doc_url));
-								}
-								if ($exif_data[$document_attribute_name]['success']) {
-									$insert[$table['attributname'][$i]] = ($exif_data[$document_attribute_name]['LatLng'] ? "'" . $exif_data[$document_attribute_name]['LatLng'] . "'" : "NULL");
-								}
-							} break;
-
-							case ($table['type'][$i] == 'ExifRichtung') : {
-								$document_attribute_name = $attribute_options;
-								if (!$exif_data[$document_attribute_name]) {
-									$exif_data[$document_attribute_name] = get_exif_data(get_document_file_path($document_attributes[$form_field_indizes[$document_attribute_name]]['insert'], $doc_path, $doc_url));
-								}
-								if ($exif_data[$document_attribute_name]['success']) {
-									$insert[$table['attributname'][$i]] = ($exif_data[$document_attribute_name]['Richtung'] ? $exif_data[$document_attribute_name]['Richtung'] : "NULL");
-								}
-							} break;
-
-							case ($table['type'][$i] == 'ExifErstellungszeit') : {
-								$document_attribute_name = $attribute_options;
-								if (!$exif_data[$document_attribute_name]) {
-									$exif_data[$document_attribute_name] = get_exif_data(get_document_file_path($document_attributes[$form_field_indizes[$document_attribute_name]]['insert'], $doc_path, $doc_url));
-								}
-								if ($exif_data[$document_attribute_name]['success']) {
-									$insert[$table['attributname'][$i]] = ($exif_data[$document_attribute_name]['Erstellungszeit']  ? "'" . $exif_data[$document_attribute_name]['Erstellungszeit'] . "'" : "NULL");
 								}
 							} break;
 
@@ -11998,7 +12226,7 @@ class GUI {
 				}
       }
     }
-  }
+	}
 
 	function neuer_Layer_Datensatz($params = array()) {
 		$params = array_merge(array('output' => true, 'use_primary_from_new' => false), $params);
@@ -12070,7 +12298,7 @@ class GUI {
 									!in_array($layerset[0]['attributes']['constraints'][$element[1]],  array('PRIMARY KEY', 'UNIQUE')) OR
 									$params['use_primary_from_new']
 								) AND  # Primärschlüssel werden nicht mitübergeben
-								!in_array($formElementType, array('Time', 'User', 'UserID', 'Stelle', 'StelleID', 'ClientID')) AND # und automatisch generierte Typen auch nicht
+								!in_array($formElementType, array('Time', 'User', 'UserID', 'Stelle', 'StelleID', 'ClientID', 'Dokument')) AND # und automatisch generierte Typen und Dokumente auch nicht
 								$dont_use_for_new != 1
 							) {
 								$element[3] = '';
@@ -12150,6 +12378,10 @@ class GUI {
 					// zoom_to_max_layer_extent
 					if (value_of($this->formvars, 'zoom_layer_id') != '') {
 						$this->zoom_to_max_layer_extent($this->formvars['zoom_layer_id']);
+					}
+					// zoom_to_max_collection_layer_extent
+					if (value_of($this->formvars, 'zoom_collection_layer_id') != '') {
+						$this->zoom_to_max_collection_layer_extent($this->formvars['zoom_collection_layer_id']);
 					}
 					// zoom_to_max_collection_extent
 					if (value_of($this->formvars, 'zoom_collection_id') != '') {
@@ -12258,7 +12490,7 @@ class GUI {
 		}
 	}
 
-	function sachdaten_druck_editor_autogenerate(){
+	function sachdaten_druck_editor_autogenerate() {
 		include_(CLASSPATH.'datendrucklayout.php');
 		$ddl=new ddl($this->pgdatabase);
 		$mapdb = new db_mapObj($this->Stelle->id,$this->user->id);
@@ -12269,7 +12501,7 @@ class GUI {
 		$this->sachdaten_druck_editor();
 	}
 
-	function sachdaten_druck_editor(){
+	function sachdaten_druck_editor() {
 		global $admin_stellen;
 		include_once(CLASSPATH . 'datendrucklayout.php');
 		$ddl=new ddl($this->pgdatabase, $this);
@@ -12286,17 +12518,17 @@ class GUI {
 		}
     # Fonts auslesen
     $this->ddl->fonts = $this->ddl->get_fonts();
-    if($this->formvars['selected_layer_id']){
+    if ($this->formvars['selected_layer_id']) {
       $layerdb = $mapdb->getlayerdatabase($this->formvars['selected_layer_id'], $this->Stelle->pgdbhost);
       $this->ddl->attributes = $mapdb->read_layer_attributes($this->formvars['selected_layer_id'], $layerdb, NULL);
 			# weitere Informationen hinzufügen (Auswahlmöglichkeiten, usw.)
 			$this->ddl->attributes = $mapdb->add_attribute_values($this->ddl->attributes, $layerdb, NULL, true, $this->Stelle->id);
       $this->ddl->layouts = $this->ddl->load_layouts(NULL, NULL, $this->formvars['selected_layer_id'], NULL);
     }
-    if($this->formvars['aktivesLayout']){
+    if ($this->formvars['aktivesLayout']) {
     	$this->ddl->selectedlayout = $this->ddl->load_layouts(NULL, $this->formvars['aktivesLayout'], NULL, NULL);
     }
-    if($this->ddl->selectedlayout != NULL){
+    if ($this->ddl->selectedlayout != NULL) {
       $this->previewfile = $this->sachdaten_druck_editor_preview($this->ddl->selectedlayout[0]);
     }
     $this->main='datendrucklayouts.php';
@@ -12421,25 +12653,27 @@ class GUI {
 		$this->sachdaten_druck_editor();
 	}
 
-	function sachdaten_druck_editor_preview($selectedlayout, $pdfobject = NULL, $offsetx = NULL, $offsety = NULL){
-		$mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
+	function sachdaten_druck_editor_preview($selectedlayout, $pdfobject = NULL, $offsetx = NULL, $offsety = NULL) {
+		$this->mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
 		include_once (CLASSPATH.'datendrucklayout.php');
 		$ddl=new ddl($this->pgdatabase, $this);
 		$layerset = $this->user->rolle->getLayer($this->formvars['selected_layer_id']);
-    $layerdb = $mapDB->getlayerdatabase($this->formvars['selected_layer_id'], $this->Stelle->pgdbhost);
-    $attributes = $mapDB->read_layer_attributes($this->formvars['selected_layer_id'], $layerdb, NULL);
+    $layerdb = $this->mapDB->getlayerdatabase($this->formvars['selected_layer_id'], $this->Stelle->pgdbhost);
+    $attributes = $this->mapDB->read_layer_attributes($this->formvars['selected_layer_id'], $layerdb, NULL);
     # weitere Informationen hinzufügen (Auswahlmöglichkeiten, usw.)
-		$attributes = $mapDB->add_attribute_values($attributes, $layerdb, NULL, true, $this->Stelle->id);
+		$attributes = $this->mapDB->add_attribute_values($attributes, $layerdb, NULL, true, $this->Stelle->id);
     # Testdaten erzeugen
-		if($selectedlayout['type'] != 0)$count = 2;else $count = 1;		# nur beim Untereinandertyp oder eingebettet-Typ mehrere Datensätze erzeugen
-    for($i = 0; $i < $count; $i++){
-	    for($j = 0; $j < count($attributes['name']); $j++){
-	    	if($attributes['type'][$j] != 'geometry' ){
-	    		if($attributes['alias'][$j] == '')$attributes['alias'][$j] = $attributes['name'][$j];
-					if(substr($attributes['type'][$j], 0, 1) == '_'){		# Array
+		$count = ($selectedlayout['type'] != 0 ? 2 : 1);		# nur beim Untereinandertyp oder eingebettet-Typ mehrere Datensätze erzeugen
+    for ($i = 0; $i < $count; $i++) {
+	    for ($j = 0; $j < count($attributes['name']); $j++){
+	    	if ($attributes['type'][$j] != 'geometry' ) {
+	    		if ($attributes['alias'][$j] == '') {
+						$attributes['alias'][$j] = $attributes['name'][$j];
+					}
+					if (substr($attributes['type'][$j], 0, 1) == '_') {		# Array
 						$result[$i][$attributes['name'][$j]] = '["'.$attributes['alias'][$j].'","'.$attributes['alias'][$j].'","'.$attributes['alias'][$j].'"]';
 					}
-					else{
+					else {
 						$result[$i][$attributes['name'][$j]] = $attributes['alias'][$j];
 					}
 	    	}
@@ -12466,17 +12700,17 @@ class GUI {
 	function generischer_sachdaten_druck() {
 		include_(CLASSPATH . 'datendrucklayout.php');
 		$result = array();
-		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
+		$this->mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
 		$this->ddl = new ddl($this->pgdatabase, $this);
 		$layerset = $this->user->rolle->getLayer($this->formvars['chosen_layer_id']);
-		$layerdb = $mapDB->getlayerdatabase($this->formvars['chosen_layer_id'], $this->Stelle->pgdbhost);
-		$layerset[0]['attributes'] = $mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, NULL, false, true);
-		$path = $mapDB->getPath($this->formvars['chosen_layer_id']);
+		$layerdb = $this->mapDB->getlayerdatabase($this->formvars['chosen_layer_id'], $this->Stelle->pgdbhost);
+		$layerset[0]['attributes'] = $this->mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, NULL, false, true);
+		$path = $this->mapDB->getPath($this->formvars['chosen_layer_id']);
 		$privileges = $this->Stelle->get_attributes_privileges($this->formvars['chosen_layer_id']);
 		# Attribute laden
-		$attributes = $mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, $privileges['attributenames']);
+		$attributes = $this->mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, $privileges['attributenames']);
 
-		$query_parts = $mapDB->getQueryParts($layerset[0], $privileges);
+		$query_parts = $this->mapDB->getQueryParts($layerset[0], $privileges);
 		$newpath = $query_parts['query'];
 
 		$geometrie_tabelle = $layerset[0]['attributes']['table_name'][$layerset[0]['attributes']['the_geom']];
@@ -12507,7 +12741,7 @@ class GUI {
 			}
 		}
 		# weitere Informationen hinzufügen (Auswahlmöglichkeiten, usw.)
-		$attributes = $mapDB->add_attribute_values($attributes, $layerdb, $result, true, $this->Stelle->id);
+		$attributes = $this->mapDB->add_attribute_values($attributes, $layerdb, $result, true, $this->Stelle->id);
 		$this->attributes = $attributes;
 		# Layouts abfragen
 		$this->ddl->layouts = $this->ddl->load_layouts($this->Stelle->id, NULL, $this->formvars['chosen_layer_id'], array(0,1));
@@ -12606,15 +12840,15 @@ class GUI {
 	 */
 	function generischer_sachdaten_druck_createPDF($pdfobject = NULL, $offsetx = NULL, $offsety = NULL, $output = true, $append = false) {
 		include_(CLASSPATH . 'datendrucklayout.php');
-		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
+		$this->mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
 		$ddl = new ddl($this->pgdatabase, $this);
 		$layerset = $this->user->rolle->getLayer($this->formvars['chosen_layer_id']);
-		$layerdb = $mapDB->getlayerdatabase($this->formvars['chosen_layer_id'], $this->Stelle->pgdbhost);
-		$layerset[0]['attributes'] = $mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, NULL, false, true);
+		$layerdb = $this->mapDB->getlayerdatabase($this->formvars['chosen_layer_id'], $this->Stelle->pgdbhost);
+		$layerset[0]['attributes'] = $this->mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, NULL, false, true);
 		$privileges = $this->Stelle->get_attributes_privileges($this->formvars['chosen_layer_id']);
 		# Attribute laden
-		$attributes = $mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, $privileges['attributenames']);
-		$query_parts = $mapDB->getQueryParts($layerset[0], $privileges);
+		$attributes = $this->mapDB->read_layer_attributes($this->formvars['chosen_layer_id'], $layerdb, $privileges['attributenames']);
+		$query_parts = $this->mapDB->getQueryParts($layerset[0], $privileges);
 		$return_values = array(
 			'pdf_file' => '',
 			'y' => 0
@@ -12659,7 +12893,7 @@ class GUI {
 			}
 		}
 		# weitere Informationen hinzufügen (Auswahlmöglichkeiten, usw.)
-		$attributes = $mapDB->add_attribute_values($attributes, $layerdb, $result, true, $this->Stelle->id);
+		$attributes = $this->mapDB->add_attribute_values($attributes, $layerdb, $result, true, $this->Stelle->id);
 		$this->attributes = $attributes;
 
 		if ($this->formvars['aktivesLayout'] == '') {
@@ -12684,16 +12918,25 @@ class GUI {
 		# Dateiname für Speicherung im Dokumentpfad ermitteln
 		$document_file = basename($pdf_file);
 		$pathinfo = pathinfo($document_file);
-		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
+		$this->mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
 		$layerset = $this->user->rolle->getLayer($layer_id);
-		$layerdb = $mapDB->getlayerdatabase($layer_id, $this->Stelle->pgdbhost);
-		$layerset[0]['attributes'] = $mapDB->read_layer_attributes($layer_id, $layerdb, NULL, false, true);
+		$layerdb = $this->mapDB->getlayerdatabase($layer_id, $this->Stelle->pgdbhost);
+		$attributes = $this->mapDB->read_layer_attributes($layer_id, $layerdb, NULL, false, true);
+
+		# Suche durchführen um die Variablen im dynamischen Pfad ersetzen zu können
+		$this->formvars['selected_layer_id'] = $layer_id;
+		$this->formvars['value_' . $layerset[0]['maintable'] . '_oid'] = $oid;
+		$this->formvars['operator_' . $layerset[0]['maintable'] . '_oid'] = '=';
+		$this->formvars['no_output'] = true;
+		$this->GenerischeSuche_Suchen();
+
 		# Attributname ermitteln in dem der Attributwert eingetragen werden soll
-		for ($i = 0; $i < count($layerset[0]['attributes']['name']); $i++) {
-			if ($layerset[0]['attributes']['form_element_type'][$i] == 'Dokument') {
-				$dokument_attribute = $layerset[0]['attributes']['name'][$i];
-				$dokument_is_array = substr($layerset[0]['attributes']['type'][$i], 0, 1) == '_';
-				$doc_paths = $mapDB->getDocument_Path($layerset[0]['document_path'], $layerset[0]['document_url'], $layerset[0]['attributes']['options'][$i], [], [], $layerdb, $pathinfo['filename']);
+		for ($i = 0; $i < count($attributes['name']); $i++) {
+			if ($attributes['form_element_type'][$i] == 'Dokument' AND ($this->formvars['dokument_attribut'] == '' OR $this->formvars['dokument_attribut'] == $attributes['name'][$i])) {
+				$options = $attributes['options_struct'][$i];
+				$dokument_attribute = $attributes['name'][$i];
+				$dokument_is_array = substr($attributes['type'][$i], 0, 1) == '_';
+				$doc_paths = $this->mapDB->getDocument_Path($layerset[0]['document_path'], $layerset[0]['document_url'], $options['dynamic_path'], array_keys($this->qlayerset[0]['shape'][0]), array_values($this->qlayerset[0]['shape'][0]), $layerdb, $pathinfo['filename']);
 				$document_path = dirname($doc_paths['doc_path'] . 'x') . '/';
 				break;
 			}
@@ -13166,24 +13409,28 @@ class GUI {
 		include_(CLASSPATH.'data_import_export.php');
 		$this->data_import_export = new data_import_export();
 		$this->data_import_export->pointlist = $this->data_import_export->load_custom_pointlist($this->user);
-    $this->output();
+    if (!$this->formvars['no_output']) {
+			$this->output();
+		}
 	}
 
 	function create_point_rollenlayer_import(){
 		include_(CLASSPATH.'data_import_export.php');
 		$this->data_import_export = new data_import_export();
-		$layer_id = $this->data_import_export->process_import_file(NULL, NULL, 1, $this->Stelle, $this->user, $this->pgdatabase, $this->formvars['epsg'], 'point', $this->formvars);
-		if ($layer_id != NULL) {
-			$this->loadMap('DataBase');
-			$this->zoom_to_max_layer_extent($layer_id);
-			$this->user->rolle->newtime = $this->user->rolle->last_time_id;
-			$this->drawMap();
-			$this->saveMap('');
-			$this->output();
+		$layer_id = $this->data_import_export->process_import_file(NULL, NULL, $this->formvars['file1'], $this->Stelle, $this->user, $this->pgdatabase, $this->formvars['epsg'], 'point', $this->formvars);
+		if (!$this->formvars['no_output']) {
+			if ($layer_id != NULL) {
+				$this->loadMap('DataBase');
+				$this->zoom_to_max_layer_extent($layer_id);
+				$this->user->rolle->newtime = $this->user->rolle->last_time_id;
+				$this->drawMap();
+				$this->saveMap('');
+				$this->output();
+			}
+			else {
+				$this->create_point_rollenlayer();
+			}
 		}
-		else {
-			$this->create_point_rollenlayer();
-		}    
 	}
 
   function shp_import_speichern(){
@@ -13417,12 +13664,7 @@ class GUI {
 			$this->formvars['selected_layer_id'] = $this->formvars['chosen_layer_id'];		# aus der Sachdatenanzeige des GLE
 		}
 		$this->main = 'data_export.php';
-		$saved_scale = $this->reduce_mapwidth(10);
 		$this->loadMap('DataBase');
-		if ($saved_scale != NULL) {
-			# nur beim ersten Aufruf den Extent so anpassen, dass der alte Maßstab wieder da ist
-			$this->scaleMap($saved_scale);
-		}
 		$this->epsg_codes = read_epsg_codes($this->pgdatabase);
 		$this->queryable_vector_layers = $this->Stelle->getqueryableVectorLayers(NULL, $this->user->id, NULL, NULL, NULL, true, true);
 		$this->data_import_export = new data_import_export();
@@ -13485,7 +13727,8 @@ class GUI {
 			$this->user->rolle->deleteExportSettings($this->formvars);
 		}
 		if ($this->formvars['selected_layer_id'] != '') {
-			$this->layer = $this->user->rolle->getLayer($this->formvars['selected_layer_id']);
+			$export_rollen_layer = ((int)$this->formvars['selected_layer_id'] < 0);
+			$this->layer = ($export_rollen_layer ? $this->user->rolle->getRollenLayer((int) $this->formvars['selected_layer_id'] * -1) : $this->user->rolle->getLayer($this->formvars['selected_layer_id']));
 			$this->formvars['selected_group_id'] = $this->layer[0]['gruppe'];
 			$this->layerdaten = $this->Stelle->getqueryableVectorLayers(NULL, $this->user->id, $this->formvars['selected_group_id']);
 			$layerdb = $this->mapDB->getlayerdatabase($this->formvars['selected_layer_id'], $this->Stelle->pgdbhost);
@@ -13554,6 +13797,7 @@ class GUI {
 			include_(CLASSPATH . 'Layer.php');
 			$layer = Layer::find_by_id($this, $this->formvars['selected_layer_id']);
 			if (
+				$this->formvars['selected_layer_id'] > 0 AND 
 				$layer->get('datentyp') == MS_LAYER_RASTER AND
 				preg_match('/\.(tif|tiff)$/i', $layer->get('data')) AND
 				$layer->get('export_privileg')
@@ -13684,7 +13928,6 @@ class GUI {
 			echo utf8_decode(json_encode($result));
 			exit;
 		}
-		$larsObj->setData($this->formvars);
 		$result = $larsObj->insert_or_update();
 		echo utf8_decode(json_encode($result));
 	}
@@ -14571,7 +14814,6 @@ class GUI {
   }
 
 	function Filter_speichern($formvars) {
-		include_once(CLASSPATH . 'Layer.php');
     $mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
     if($formvars['selected_layers'] != ''){
       $this->selected_layers = explode(', ', $formvars['selected_layers']);
@@ -14656,21 +14898,28 @@ class GUI {
         }
       }
     }
-		for ($i = 0; $i < count($this->selected_layers); $i++) {
-			$this->filterstring = $this->compose_filter(
-				$mapDB->read_attribute_filter($this->formvars['stelle'], $this->selected_layers[$i]),
-				Layer::find_by_id($this, $this->selected_layers[$i])->get('epsg_code')
-			);
-			$result = $mapDB->write_filter(
-				$this->filterstring,
-				$formvars['stelle'],
-				$this->selected_layers[$i]
-			);
-			// if ($result AND $this->filterstring != '') {
-			// 	$this->add_message('info', 'Folgenden Filter für Layer ' . $this->selected_layers[$i] . ' in Stelle ' . $formvars['stelle'] . ' geschrieben:<br>' . $this->filterstring);
-			// }
-		}
+		$this->Filter_schreiben($mapDB, [$this->formvars['stelle'] => $this->selected_layers]);
 		$this->filterverwaltung();
+	}
+
+	function Filter_schreiben($mapDB, $used_layer) {
+		include_once(CLASSPATH . 'Layer.php');
+		foreach($used_layer as $stellen_id => $layer_ids) {
+			foreach($layer_ids as $layer_id) {
+				$epsg[$layer_id] = $epsg[$layer_id] ?: Layer::find_by_id($this, $layer_id)->get('epsg_code');
+				$this->filterstring = $this->compose_filter($mapDB->read_attribute_filter($stellen_id, $layer_id), $epsg[$layer_id]);
+				$result = $mapDB->write_filter($this->filterstring, $stellen_id, $layer_id);
+			}
+		}
+	}
+
+	function leere_Filter_neu_schreiben(){
+		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
+		$used_layer = $mapDB->get_used_layer_with_empty_filter();
+		if (!empty($used_layer)) {
+			$this->Filter_schreiben($mapDB, $used_layer);
+		}
+		$this->add_message('notice', count($used_layer) . ' leere Filter wurden neu geschrieben.');
 	}
 
 	/**
@@ -15198,7 +15447,7 @@ class GUI {
 			$this->userdaten = $this->user->getUserDaten($this->formvars['selected_user_id'], '', '', $this->Stelle->id, $this->user->id, true);
 			$this->formvars['nachname'] 									= $this->userdaten[0]['name'];
 			$this->formvars['vorname'] 										= $this->userdaten[0]['vorname'];
-			$this->formvars['loginname'] 									= $this->userdaten[0]['login_name'];
+			$this->formvars['login_name']									= $this->userdaten[0]['login_name'];
 			$this->formvars['namenszusatz'] 							= $this->userdaten[0]['namenszusatz'];
 			$this->formvars['password_setting_time'] 			= $this->userdaten[0]['password_setting_time'];
 			$this->formvars['password_expired'] 					= $this->userdaten[0]['password_expired'] === 't';
@@ -15792,6 +16041,10 @@ class GUI {
 		if (value_of($this->formvars, 'zoom_layer_id') != '') {
 			$this->zoom_to_max_layer_extent($this->formvars['zoom_layer_id']);
 		}
+		// zoom_to_max_collection_layer_extent
+		if (value_of($this->formvars, 'zoom_collection_layer_id') != '') {
+			$this->zoom_to_max_collection_layer_extent($this->formvars['zoom_collection_layer_id']);
+		}
 		// zoom_to_max_collection_extent
 		if (value_of($this->formvars, 'zoom_collection_id') != '') {
 			$this->zoom_to_max_collection_extent($this->formvars['zoom_collection_id']);
@@ -15979,12 +16232,14 @@ class GUI {
 
 	function layerCommentStore(){
 		$this->user->rolle->newtime = $this->user->rolle->last_time_id;
+		$this->formvars['nurAktiveLayer'] = true;
 		$this->loadMap('DataBase');
-    $ret=$this->user->rolle->insertLayerComment($this->layerset, $this->formvars['comment'], $this->user->stelle_id, $this->user->id);
-    $this->add_message('notice', 'Themenauswahl gespeichert.');
-    $this->drawMap();
-    $this->output();
-  }
+		$this->layerset['layer_params'] = $this->mapDB->get_layer_params_layer(null, array_keys($this->layerset['layer_ids']));
+		$ret = $this->user->rolle->insertLayerComment($this->layerset, $this->formvars['comment'], $this->user->stelle_id, $this->user->id);
+		$this->add_message('notice', 'Themenauswahl gespeichert.');
+		$this->drawMap();
+		$this->output();
+	}
 
   function DeleteStoredMapExtent(){
     $this->user->rolle->deleteMapComment($this->formvars['storetime']);
@@ -15992,8 +16247,7 @@ class GUI {
   }
 
 	/**
-	 * Löscht Themenauswahl mit übergebener id wenn
-	 * a) die 
+	 * Löscht Themenauswahl
 	 */
 	function DeleteStoredLayers() {
 		if (!$this->Stelle->is_admin_stelle()) {
@@ -16018,12 +16272,11 @@ class GUI {
   }
 
 	function layerCommentSelectForm() {
-		if (!$this->Stelle->is_admin_stelle()) {
-			$stelle_id = $this->Stelle->id;
-		}
-    $ret=$this->user->rolle->getLayerComments(NULL, $stelle_id, $this->user->id);
+		$is_admin_stelle = $this->Stelle->is_admin_stelle();
+		$stelle_id = $is_admin_stelle ? null : $this->Stelle->id;
+		$ret = $this->user->rolle->getLayerComments(null, $stelle_id, $this->user->id, $is_admin_stelle);
     if ($ret[0]) {
-      $this->Fehlermeldung='Es konnten keine gespeicherten Themen abgefragt werden.<br>'.$ret[1];
+      $this->Fehlermeldung='Es konnten keine gespeicherten Themen abgefragt werden.<br>' . print_r($ret[1], true);
     }
     else {
       $this->layerComments=$ret[1];
@@ -16037,6 +16290,9 @@ class GUI {
 			if (!$this->Stelle->is_admin_stelle()) {
 				$stelle_id = $this->Stelle->id;
 			}
+			else {
+				$stelle_id = null;
+			}
 			$mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
 			$groups = $mapDB->read_Groups();
 			$ret = $this->user->rolle->getLayerComments(
@@ -16044,10 +16300,22 @@ class GUI {
 				$stelle_id,
 				($this->formvars['user_id'] != '' ? $this->formvars['user_id'] : $this->user->id)
 			);
-			if ($ret[1] == NULL) {
-				$this->Fehlermeldung = 'Es konnten keine gespeicherten Themen abgefragt werden.<br>' . $ret[1];
+			if (!$ret['success']) {
+				$this->Fehlermeldung = 'Fehler bei der Abfrage der Themenauswahl,<br>' . $ret[msg];
+			}
+			if (count($ret[1]) === 0) {
+				$this->Fehlermeldung = 'Es wurden keine gespeicherten Themen gefunden für id: ' . $this->formvars['id']. ' stelle_id: ' . $stelle_id . ' user_id: ' . ($this->formvars['user_id'] != '' ? $this->formvars['user_id'] : $this->user->id);
 			}
 			else {
+				$layer_comment = $ret[1][0];
+				foreach(json_decode($layer_comment['layer_params'], true) AS $layer_param) {
+					$key = array_key_first($layer_param);
+    			rolle::$layer_params[$key] = $layer_param[$key];
+				}
+				foreach (rolle::$layer_params as $param_key => $value) {
+					$layer_params[] = '"' . $param_key . '":"' . $value . '"';
+				}
+				$this->user->rolle->set_layer_params(implode(',', $layer_params));
 				$layerset = $this->user->rolle->getLayer('');
 
 				$this->reset_layers(NULL, true);
@@ -16060,17 +16328,17 @@ class GUI {
 						$formvars['group_'.$group['id']] = 0;		# und alle Obergruppen zuklappen
 					}
 				}
-				$layer_ids = explode(',', $ret[1][0]['layers']);
-				foreach($layer_ids as $layer_id){
+				$layer_ids = array_filter(explode(',', $layer_comment['layers']));
+				foreach($layer_ids as $layer_id) {
 					$formvars['thema'][$layer_id] = 1;
 					$groupid = $layerset['layer_ids'][$layer_id]['gruppe'];
-					do{
+					do {
 						$formvars['group_'.$groupid] = 1;
 						$groupid = $groups[$groupid]['obergruppe'];
 					} while ($groupid != '');
 				}
-				$query_ids = explode(',', $ret[1][0]['query']);
-				foreach($query_ids as $layer_id){
+				$query_ids = array_filter(explode(',', $layer_comment['query']));
+				foreach($query_ids as $layer_id) {
 					$formvars['qLayer'][$layer_id] = 1;
 				}
 				$this->user->rolle->setAktivLayer($formvars, $this->Stelle->id, $this->user->id, true);
@@ -16605,7 +16873,7 @@ class GUI {
 						// } break;
 						default : {
 							if ($tablename AND $formtype != 'dynamicLink' AND $formtype != 'SubFormPK' AND $formtype != 'SubFormEmbeddedPK' AND $attributname != 'the_geom') {
-								if ($this->formvars[$form_fields[$i]] === '') {
+								if ($this->formvars[$form_fields[$i]] == '') {									
 									$eintrag = 'NULL';
 								}
 								else {
@@ -16757,7 +17025,7 @@ class GUI {
 								$this->exec_trigger_function('BEFORE', 'UPDATE', $layerset[$layer_id][0], $oid, $old_dataset);
 							}
 
-							#echo 'SQL zum Update des Datensatzes: ' . $sql;
+							// echo 'SQL zum Update des Datensatzes: ' . $sql;
 							$this->debug->show('<br>sql for update: ' . $sql);
 
 							$this->debug->write("<p>file:kvwmap class:sachdaten_speichern :", 4);
@@ -18446,8 +18714,40 @@ class GUI {
 		}
 	}
 
+	function zoom_to_max_collection_layer_extent($collection_layer_id) {
+		[$id_value, $id_type] = split_id($collection_layer_id);
+		include_once(CLASSPATH . 'CollectionLayer.php');
+		include_once(CLASSPATH . 'Collection.php');
+		$result = CollectionLayer::find_by_id($this, $id_value);
+		if (!$result['success']) {
+			return $result;
+		}
+		$result = Collection::find_by_id($this, $result['collection_layer']->get('collection_id'));
+		if (!$result['success']) {
+			return $result;
+		}
+		$extent = explode(',', $result['collection']->get('extent'));
+		$minx = $extent[0];
+		$maxx = $extent[2];
+		$miny = $extent[1];
+		$maxy = $extent[3];
+		// echo '<br>box: ' . $minx . ' ' . $miny . ',' . $maxx . ' ' . $maxy;
+		$this->map->setextent($minx, $miny, $maxx, $maxy);
+		# damit nicht außerhalb des Stellen-Extents oder des maximalen Layer-Maßstabs gezoomt wird
+		$oPixelPos = new PointObj();
+		$oPixelPos->setXY($this->map->width / 2, $this->map->height / 2);
+		if ($layer['maxscale'] > 0 AND $layer['maxscale'] < $this->map->scaledenom) {
+			$nScale = $layer['maxscale'] - 1;
+		}
+		else {
+			$nScale = $this->map->scaledenom;
+		}
+		$this->map->zoomscale($nScale, $oPixelPos, $this->map->width, $this->map->height, $this->map->extent, $this->Stelle->MaxGeorefExt);
+		$this->map_scaledenom = $this->map->scaledenom;
+	}
+	
 	function zoom_to_max_collection_extent($collection_id) {
-		include_once(CLASSPATH . 'collection.php');
+		include_once(CLASSPATH . 'Collection.php');
 		$result = Collection::find_by_id($this, $collection_id);
 		if ($result['success']) {
 			$collection = $result['collection'];
@@ -18885,7 +19185,7 @@ class GUI {
 			$selectable_layer_params = $stelle->selectable_layer_params;
 		}
 		else{		# Parameter abfragen, die nur dieser Layer hat
-			$selectable_layer_params = implode(', ', array_keys($mapDB->get_layer_params_layer(NULL, $layer_id, $only_from_attribute)));
+			$selectable_layer_params = implode(', ', array_keys($mapDB->get_layer_params_layer(NULL, [$layer_id], $only_from_attribute)));
 			$rolle = $this->user->rolle;
 		}
 		$params = $rolle->get_layer_params($selectable_layer_params, $this->pgdatabase);
@@ -19138,7 +19438,7 @@ class GUI {
 	}
 
 	/**
-	 * Function create a collection based on given layer and filter
+	 * Function create a collection based on given layer and filter in the database
 	 * @param String $name The name of the collection
 	 * @param Integer $collection_group_id 	The id of the group where the collection shall be included below in the legend tree
 	 * @param String $filter 								The filter for the collection.
@@ -19166,6 +19466,11 @@ class GUI {
 		$collection = $result['collection'];
 		$result = $collection->add_to_rollen($stelle_id);
 		if (! $result['success']) {
+			return $result;
+		}
+		$result = $collection->add_group_to_rollen($stelle_id);
+		if (! $result['success']) {
+			$collection->delete();
 			return $result;
 		}
 
@@ -19223,6 +19528,9 @@ class GUI {
 		if (!$result['success']) {
 			return $result;
 		}
+
+
+
 		return array(
 			'success' => true,
 			'msg' => 'Collection mit id: ' . $collection->get_id() . ' mit ' . count($layers) . ' Collection Layern angelegt und der Stelle ' . $stelle_id . ' zugeordnet.',
@@ -19384,7 +19692,6 @@ class db_mapObj{
 		$ret = $this->db->execSQL($sql, 4, 0, true);
 		$collection_layer = array();
 		$collection_layer['list'] = array();
-		$this->disabled_classes = array();
 		while ($rs = pg_fetch_assoc($ret[1])) {
 			if ($rs['rollenfilter'] != '') {		// Rollenfilter zum Filter hinzufügen
 				if ($rs['filter'] == '') {
@@ -19563,6 +19870,7 @@ class db_mapObj{
 				kvwmap.u_groups AS g ON l.gruppe = g.id LEFT JOIN
 				kvwmap.connections AS c ON l.connection_id = c.id
 			WHERE
+				" . ($this->nurAktiveLayer ? " (l.aktivstatus != 0) AND " : '') . "
 				l.stelle_id=" . $this->Stelle_ID . " AND
 				l.user_id = " . $this->User_ID .
 				($id != NULL ? " AND l.id = " . $id : '') .
@@ -19700,7 +20008,7 @@ class db_mapObj{
 			ORDER BY
 				drawingorder
 		";
-		# echo '<br>SQL zur Abfrage der Layer: ' . $sql;
+		// echo '<br>SQL zur Abfrage der Layer: ' . $sql;
 		$this->debug->write("<p>file:kvwmap class:db_mapObj->read_Layer - Lesen der Layer der Rolle:<br>", 4);
 		$ret = $this->db->execSQL($sql, 4, 0, true);
 		$layer = array();
@@ -19875,7 +20183,7 @@ class db_mapObj{
 		}
 		else {
 			$from = "kvwmap.classes AS c";
-			$where = "c.layer_id = " . $id_value;
+			$where = "c.layer_id = " . $layer_id;
 		}
 
 		$sql = "
@@ -20277,6 +20585,29 @@ class db_mapObj{
 		return $filter;
 	}
 
+	function get_used_layer_with_empty_filter() {
+		$used_layer = [];
+		$sql = "
+			select 
+				ul.stelle_id, ul.layer_id
+			from
+				kvwmap.used_layer ul,
+				kvwmap.u_attributfilter2used_layer f
+			where
+				ul.layer_id = f.layer_id and 
+				ul.stelle_id = f.stelle_id and
+				(ul.filter is null or ul.filter = '')
+		";
+		# echo '<br>Sql: ' . $sql;
+		$this->debug->write("<p>file:kvwmap class:db_mapObj->get_used_layer_with_empty_filter :<br>" . $sql, 4);
+		$ret = $this->db->execSQL($sql);
+		if (!$this->db->success) { $this->debug->write("<br>Abbruch Zeile: " . __LINE__,4); return 0; }
+		while ($rs = pg_fetch_assoc($ret[1])) {
+			$used_layer[$rs['stelle_id']][] = $rs['layer_id'];
+		}
+		return $used_layer;
+	}
+
 	function getFilter($layer_id, $stelle_id){
     $sql ='SELECT filter FROM kvwmap.used_layer WHERE layer_id = '.$layer_id.' AND stelle_id = '.$stelle_id;
     $this->debug->write("<p>file:kvwmap class:db_mapObj->getFilter - Lesen des Filter-Statements des Layers:<br>" . $sql,4);
@@ -20588,6 +20919,7 @@ class db_mapObj{
 														if (is_array($query_result[$k][$attributename])) {
 															$query_result[$k][$attributename] = implode("','", $query_result[$k][$attributename]);
 														}
+														$options = str_replace('!= <requires>' . $attributename.'</requires>',	" NOT IN ('" . $query_result[$k][$attributename] . "')", $options);
 														$options = str_replace('= <requires>' . $attributename.'</requires>',	" IN ('" . $query_result[$k][$attributename] . "')", $options);
 														$options = str_replace('<requires>'.$attributename.'</requires>', "'".$query_result[$k][$attributename]."'", $options);	# fallback
 													}
@@ -20826,40 +21158,61 @@ class db_mapObj{
 
 					# eingebettete SubFormulare mit Primärschlüssel(n)
 					case 'SubFormEmbeddedPK' : {
-						if ($attributes['options'][$i] != '') {
+						$opt = [];
+						if (false and $attributes['options_struct'][$i] != null) {
+							$opt = $attributes['options_struct'][$i];
+							$opt['subform_layer_id'] = $opt['ref_layer_id'];
+							unset($opt['ref_layer_id']);
+							foreach ($opt['ref_keys'] AS $keys) {
+								$opt['subform_pkeys'][] = $keys['pkey'] . (array_key_exists('fkey', $keys) ? ':' . $keys['fkey'] : '');
+							}
+							unset($opt['ref_keys']);
+							$opt['preview_attribute'] = $opt['vorschau'];
+							unset($opt['vorschaue']);
+						}
+						elseif ($attributes['options'][$i] != '') {
 							$options = explode(';', $attributes['options'][$i]);	# layer_id,pkey1,pkey2,preview_attribute; weitere Optionen // get_options
 							$subform = explode(',', $options[0]);
-							$attributes['subform_layer_id'][$i] = $subform[0];
-							$layer = $this->get_used_Layer($attributes['subform_layer_id'][$i]);
-							$attributes['subform_layer_privileg'][$i] = $layer['privileg'];
-							for($k = 1; $k < count($subform)-1; $k++) {
-								$attributes['subform_pkeys'][$i][] = $subform[$k];
+							$opt['subform_layer_id'] = $subform[0];
+							for ($k = 1; $k < count($subform)-1; $k++) {
+								$opt['subform_pkeys'][] = $subform[$k];
 							}
-							$attributes['preview_attribute'][$i] = $subform[$k];
+							$opt['preview_attribute'] = $subform[$k];
 							if ($options[1] != '') {
-								$further_options = explode(' ', $options[1]);		 # die weiteren Optionen exploden (opt1 opt2 opt3)
-								for($k = 0; $k < count($further_options); $k++) {
+								$further_options = explode(' ', $options[1]);				# die weiteren Optionen exploden (opt1 opt2 opt3)
+								for ($k = 0; $k < count($further_options); $k++) {
 									switch ($further_options[$k]) {
 										case 'no_new_window': {
-											$attributes['no_new_window'][$i] = true;
+											$opt['no_new_window'] = true;
 										} break;
-										case 'embedded': {														# Subformular soll embedded angezeigt werden
-											$attributes['embedded'][$i] = true;
+										case 'embedded': {															# Subformular soll embedded angezeigt werden
+											$opt['embedded'] = true;
 										} break;
-										case 'list_edit': {														# nur Listen-Editier-Modus
-											$attributes['list_edit'][$i] = true;
+										case 'list_edit': {															# nur Listen-Editier-Modus
+											$opt['list_edit'] = true;
 										} break;
-										case 'reload': {														# die komplette Sachdatenanzeige soll neu geladen werden
-											$attributes['reload'][$i] = true;
+										case 'ref_edit': {															# die Referenzen sind direkt im SubForm editierbar
+											$opt['ref_edit'] = true;
 										} break;
-										case 'no_subform_reload': {														# die SubForm-Liste soll nicht neu geladen werden
-											$attributes['no_subform_reload'][$i] = true;
+										case 'reload': {																# die komplette Sachdatenanzeige soll neu geladen werden
+											$opt['reload'] = true;
+										} break;
+										case 'no_subform_reload': {											# die SubForm-Liste soll nicht neu geladen werden
+											$opt['no_subform_reload'] = true;
 										} break;										
 										case 'show_count': {														# die Anzahl der Subform-Datensätze anzeigen
-											$attributes['show_count'][$i] = true;
+											$opt['show_count'] = true;
 										} break;										
 									}
 								}
+							}
+						}
+						// Die Optionen dem Attributes Array zuordnen
+						foreach ($opt as $key => $value) {
+							$attributes[$key][$i] = $value;
+							if ($key === 'subform_layer_id') {
+								$layer = $this->get_used_Layer($value);
+								$attributes['subform_layer_privileg'][$i] = $layer['privileg'];
 							}
 						}
 					} break;
@@ -21422,7 +21775,7 @@ DO $$
 				$druckfreirechtecke = $database->create_insert_dump(
 					'kvwmap.druckfreirechtecke', 
 					'id', 
-					'SELECT id, posx, posy, endposx, endposy, breite, color, offset_attribute_start, offset_attribute_end, type FROM kvwmap.druckfreirechtecke, kvwmap.ddl2freirechtecke WHERE rect_id = id AND ddl_id = '.$ddls['extra'][$j],
+					'SELECT id, posx, posy, endposx, endposy, breite, bgrcolor, offset_attribute_start, offset_attribute_end, type FROM kvwmap.druckfreirechtecke, kvwmap.ddl2freirechtecke WHERE rect_id = id AND ddl_id = '.$ddls['extra'][$j],
 					'RETURNING id INTO vars_last_druckfreirechtecke_id'
 				);
 				for ($k = 0; $k < count_or_0($druckfreirechtecke['insert']); $k++) {
@@ -21810,6 +22163,10 @@ DO $$
 					'dataowner_tel',
 					'uptodateness',
 					'updatecycle',
+					'geographic_identifier', 
+					'source_date', 
+					'source_system', 
+					'accuracy', 
 					'metalink',
 					'terms_of_use_link',
 					'comment',
@@ -21862,7 +22219,8 @@ DO $$
 		$zero_if_empty_attributes = array(
 			'drawingorder',
 			'listed',
-			'logconsume'
+			'logconsume',
+			'business_critical'
 		);
 
 		if ($this->GUI->plugin_loaded('mobile')) {
@@ -22371,51 +22729,52 @@ DO $$
 		$last_group = '';
 		$group_id = 0;
 		$groups = [];
-		for ($i = 0; $i < count($attributes['name']); $i++) {
-			if ($formvars['attribute_' . $attributes['name'][$i]] != '') {
-				$alias_rows = ["alias" => "'" . $formvars['alias_' . $attributes['name'][$i]] . "'"];
+		for ($i = 0; $i < count($formvars['attributes']); $i++) {
+			$attribute_name = $formvars['attributes'][$i];
+			if (array_key_exists($attribute_name, $attributes['indizes'])) {
+				$alias_rows = ["alias" => "'" . $formvars['alias_' . $attribute_name] . "'"];
 				foreach ($supportedLanguages as $language) {
 					if ($language != 'german') {
 						$language = str_replace('-', '_', $language);
-						$alias_rows["alias_" . $language] = "'" . $formvars['alias_' . $language . '_' . $attributes['name'][$i]] . "'";
+						$alias_rows["alias_" . $language] = "'" . $formvars['alias_' . $language . '_' . $attribute_name] . "'";
 					}
 				}
-				if ($formvars['visible_' . $attributes['name'][$i]] != 2){
-					$formvars['visibility_rules_'.$attributes['name'][$i]] = '';
+				if ($formvars['visible_' . $attribute_name] != 2){
+					$formvars['visibility_rules_'.$attribute_name] = '';
 				}
-				if ($formvars['group_' . $attributes['name'][$i]] == '' AND $last_group != ''){
-					$formvars['group_' . $attributes['name'][$i]] = $last_group;
+				if ($formvars['group_' . $attribute_name] == '' AND $last_group != ''){
+					$formvars['group_' . $attribute_name] = $last_group;
 				}
-				if ($last_group != $formvars['group_' . $attributes['name'][$i]]) {
+				if ($last_group != $formvars['group_' . $attribute_name]) {
 					$group_id++;
-					$groups[$group_id]['name'] = $formvars['group_' . $attributes['name'][$i]];
+					$groups[$group_id]['name'] = $formvars['group_' . $attribute_name];
 				}
-				$last_group = $formvars['group_' . $attributes['name'][$i]];
+				$last_group = $formvars['group_' . $attribute_name];
 
-				if ($formvars['tab_' . $attributes['name'][$i]] == '' AND $last_tab != ''){
-					$formvars['tab_' . $attributes['name'][$i]] = $last_tab;
+				if ($formvars['tab_' . $attribute_name] == '' AND $last_tab != ''){
+					$formvars['tab_' . $attribute_name] = $last_tab;
 				}
-				$last_tab = $formvars['tab_' . $attributes['name'][$i]];
+				$last_tab = $formvars['tab_' . $attribute_name];
 				$rows = [
 					'layer_id' => $formvars['selected_layer_id'],
-					'"order"' => ($formvars['order_' . $attributes['name'][$i]] == '' ? 0 : $formvars['order_' . $attributes['name'][$i]]),
-					'name' => "'" . $attributes['name'][$i] . "'",
-					'form_element_type' => "'" . ($formvars['form_element_' . $attributes['name'][$i]] ?: 'Text'). "'",
-					'options' => "'" . pg_escape_string($formvars['options_' . $attributes['name'][$i]]) . "'",
-					'"default"' => "'" . pg_escape_string($formvars['default_' . $attributes['name'][$i]]) . "'",
-					'tooltip' => "'" . pg_escape_string($formvars['tooltip_' . $attributes['name'][$i]]) . "'",
+					'"order"' => $i + 1,
+					'name' => "'" . $attribute_name . "'",
+					'form_element_type' => "'" . ($formvars['form_element_' . $attribute_name] ?: 'Text'). "'",
+					'options' => "'" . pg_escape_string($formvars['options_' . $attribute_name]) . "'",
+					'"default"' => "'" . pg_escape_string($formvars['default_' . $attribute_name]) . "'",
+					'tooltip' => "'" . pg_escape_string($formvars['tooltip_' . $attribute_name]) . "'",
 					'group_id' => ($group_id ?: 'NULL'),
-					'tab' => "'" . $formvars['tab_' . $attributes['name'][$i]] . "'",
-					'arrangement' => ($formvars['arrangement_' . $attributes['name'][$i]] == '' ? 0 : $formvars['arrangement_' . $attributes['name'][$i]]),
-					'labeling' => ($formvars['labeling_' . $attributes['name'][$i]] == '' ? 0 : $formvars['labeling_' . $attributes['name'][$i]]),
-					'raster_visibility' => ($formvars['raster_visibility_' . $attributes['name'][$i]] == '' ? "NULL" : $formvars['raster_visibility_' . $attributes['name'][$i]]),
-					'statistic_visibility' => ($formvars['statistic_visibility_' . $attributes['name'][$i]] == '' ? "NULL" : $formvars['statistic_visibility_' . $attributes['name'][$i]]),
-					'dont_use_for_new' => ($formvars['dont_use_for_new_' . $attributes['name'][$i]] == '' ? "NULL" : $formvars['dont_use_for_new_' . $attributes['name'][$i]]),
-					'mandatory' => ($formvars['mandatory_' . $attributes['name'][$i]] == '' ? "NULL" : $formvars['mandatory_' . $attributes['name'][$i]]),
-					'quicksearch' => ($formvars['quicksearch_' . $attributes['name'][$i]] == '' ? "NULL" : $formvars['quicksearch_' . $attributes['name'][$i]]),
-					'visible' => ($formvars['visible_'.$attributes['name'][$i]] == '' ? "0" : $formvars['visible_'.$attributes['name'][$i]]),
-					'visibility_rules' => quote_or_null($formvars['visibility_rules_'.$attributes['name'][$i]]),
-					'style_attribute' => "'" . $formvars['style_attribute_'.$attributes['name'][$i]] . "'"
+					'tab' => "'" . $formvars['tab_' . $attribute_name] . "'",
+					'arrangement' => ($formvars['arrangement_' . $attribute_name] == '' ? 0 : $formvars['arrangement_' . $attribute_name]),
+					'labeling' => ($formvars['labeling_' . $attribute_name] == '' ? 0 : $formvars['labeling_' . $attribute_name]),
+					'raster_visibility' => ($formvars['raster_visibility_' . $attribute_name] == '' ? "NULL" : $formvars['raster_visibility_' . $attribute_name]),
+					'statistic_visibility' => ($formvars['statistic_visibility_' . $attribute_name] == '' ? "NULL" : $formvars['statistic_visibility_' . $attribute_name]),
+					'dont_use_for_new' => ($formvars['dont_use_for_new_' . $attribute_name] == '' ? "NULL" : $formvars['dont_use_for_new_' . $attribute_name]),
+					'mandatory' => ($formvars['mandatory_' . $attribute_name] == '' ? "NULL" : $formvars['mandatory_' . $attribute_name]),
+					'quicksearch' => ($formvars['quicksearch_' . $attribute_name] == '' ? "NULL" : $formvars['quicksearch_' . $attribute_name]),
+					'visible' => ($formvars['visible_'.$attribute_name] == '' ? "0" : $formvars['visible_'.$attribute_name]),
+					'visibility_rules' => quote_or_null($formvars['visibility_rules_'.$attribute_name]),
+					'style_attribute' => "'" . $formvars['style_attribute_'.$attribute_name] . "'"
 				] + $alias_rows;
 				$sql = "
 					INSERT INTO
@@ -22476,12 +22835,33 @@ DO $$
   }
 
 	function remove_layer_from_rolle_saved_layers($layer_id) {
-		$sql = '
-			UPDATE kvwmap.rolle_saved_layers
-			SET layers = array_remove(layers, ' . $layer_id . ')
-			WHERE ' . $layer_id . ' = ANY(layers);';
-		$this->debug->write("<p>file:kvwmap class:db_mapObj->remove_layer_from_rolle_saved_layers:<br>" . $sql,4);
-		$ret = $this->db->execSQL($sql);
+		// $sql = '
+		// 	UPDATE kvwmap.rolle_saved_layers
+		// 	SET layers = array_remove(layers, ' . $layer_id . ')
+		// 	WHERE ' . $layer_id . ' = ANY(layers);';
+		$sql = "
+  		UPDATE kvwmap.rolle_saved_layers
+  		SET
+    		layers = ARRAY(
+      		SELECT layer
+      		FROM unnest(layers) WITH ORDINALITY AS l(layer, idx)
+      		WHERE layer <> $1
+      		ORDER BY idx
+    		),
+    		klassifizierungen = ARRAY(
+      		SELECT klassifizierung
+      		FROM unnest(klassifizierungen) WITH ORDINALITY AS k(klassifizierung, idx)
+      		WHERE NOT EXISTS (
+        		SELECT 1
+        		FROM unnest(layers) WITH ORDINALITY AS l(layer, idx)
+        		WHERE layer = $1 AND l.idx = k.idx
+      		)
+      		ORDER BY idx
+    		)
+  		WHERE $1 = ANY(layers)
+		";
+		$this->debug->write("<p>file:kvwmap class:db_mapObj->remove_layer_from_rolle_saved_layers:<br>" . $sql, 4);
+		$ret = $this->db->execSQL($sql, 4, 1, false, array($layer_id));
 		if ($ret[0]) { echo err_msg($this->script_name, __LINE__, $sql); return 0; }
 	}			
 
@@ -22501,7 +22881,7 @@ DO $$
 			"
 		);
 
-		if ($attributenames != NULL) {
+		if ($attributenames[0] != '') {
 			$einschr = " AND a.name IN ('" . implode("', '", $attributenames) . "')";
 		}
 
@@ -22696,7 +23076,7 @@ DO $$
 			"
 		);
 
-		if ($attributenames != NULL) {
+		if ($attributenames[0] != '') {
 			$einschr = " AND a.name IN ('" . implode("', '", $attributenames) . "')";
 		}
 
@@ -22819,7 +23199,7 @@ DO $$
 
 			// Abhängigkeiten eintragen
 			foreach ($dependentAttributes as $depAttr) {
-					$dependents[$depAttr][] = $rs['name'];
+				$dependents[$depAttr][] = $rs['name'];
 			}
 
 
@@ -22843,7 +23223,7 @@ DO $$
 				}
 				else {
 					$type = $attributes['type'][$i];
-					$default = '(' . $attributes['default'][$i] . ')::' . $type;
+					$default = '(select ' . $attributes['default'][$i] . ')::' . $type;
 				}
 				$ret1 = $layerdb->execSQL('SELECT ' . $default, 4, 0);
 				if ($ret1[0] == 0) {
@@ -23015,15 +23395,8 @@ DO $$
 				LEFT JOIN kvwmap.used_layer ul ON l.layer_id = ul.layer_id
 				LEFT JOIN kvwmap.rolle radm ON ul.stelle_id = radm.stelle_id
 			";
-			$where[] = "(radm.user_id = " . $this->User_ID . " OR ul.layer_id IS NULL)";
-		}
+			$where[] = "((radm.user_id = " . $this->User_ID . " AND ul.stelle_id = " . $this->Stelle_ID . ") OR (ul.layer_id IS NULL AND l.edited_by = " . $this->User_ID . "))";
 
-		if (
-			!$only_listed AND # $only_listed ist true bei der Layer-Übersicht. Dann sollen alle Layer geladen werden (d.h. auch die, die der Nutzer gar nicht hat in seinen Stellen).
-			# Show non-admin users only layers that they self have shared
-			!$this->GUI->is_admin_user($this->GUI->user->id)
-		) {
-			$where[] = "l.shared_from = " . $this->GUI->user->id;
 		}
 
 		if ($order != '') {
@@ -23163,7 +23536,7 @@ DO $$
 		return $layer_params;
 	}
 
-	function get_layer_params_layer($param_id = NULL, $layer_id = NULL, $only_from_attribute = '') {
+	function get_layer_params_layer($param_id = NULL, $layer_id = [], $only_from_attribute = '') {
 		$params = array();
 		$sql = "
 			SELECT
@@ -23180,8 +23553,8 @@ DO $$
 		if ($param_id != NULL) {
 			$sql .= " AND p.id = ".$params_id;
 		}
-		if ($layer_id != NULL) {
-			$sql .= " AND l.layer_id = " . $layer_id;
+		if (count($layer_id) > 0) {
+			$sql .= " AND l.layer_id IN (" . implode(', ', $layer_id) . ")";
 		}
 		$ret = $this->db->execSQL($sql);
 		if ($ret[0]) {
@@ -23344,6 +23717,7 @@ DO $$
 			$layer['queryable'] = ($layer['queryable'] == 't');
 			$layer['querymap'] = ($layer['querymap'] == 't');
 			$layer['logconsume'] = ($layer['logconsume'] == 't');
+			$layer['business_critical'] = ($layer['business_critical'] == 't');
 			if ($replace_params) {
 				foreach (array('classitem', 'classification', 'data', 'pfad') AS $key) {
 					$layer[$key] = replace_params_rolle(
@@ -23444,6 +23818,7 @@ DO $$
 				l.layer_id = ul.layer_id AND
 				l.layer_id = '.$id.' AND 
 				ul.stelle_id = '.$this->Stelle_ID;
+		// echo '<br>get_used_layer sql: ' . $sql;
     $this->debug->write("<p>file:kvwmap class:db_mapObj->get_used_Layer - Lesen eines Layers:<br>" . $sql,4);
 		$ret = $this->db->execSQL($sql);
 		$layer = pg_fetch_array($ret[1]);
@@ -23514,7 +23889,7 @@ DO $$
 		return $rs;
 	}
 	
-  function getClassIdsFromObjects($select, $layer_id, $classitem){
+  function getClassIdsFromObjects($layerdb, $select, $layer_id, $classitem){
     # diese Funktion bestimmt für ein über die oid gegebenes Objekt welche Klasse dieses Objekt hat
     $classes = $this->read_Classes($layer_id);
     $anzahl = count($classes);
@@ -23532,7 +23907,7 @@ DO $$
 				FROM 
 					(' . $select . ') as foo';
 			$this->debug->write("<p>file:kvwmap class:db_mapObj->getClassFromObject - Lesen einer Klasse eines Objektes:<br>" . $sql,4);
-			$ret = $this->db->execSQL($sql);
+			$ret = $layerdb->execSQL($sql);
 			if ($ret[0]) { echo err_msg($this->script_name, __LINE__, $sql); return 0; }
 			$rs = pg_fetch_all($ret[1]);
 			return array_unique(array_column($rs, 'class_id'));

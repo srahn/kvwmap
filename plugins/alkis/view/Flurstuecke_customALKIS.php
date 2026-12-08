@@ -57,9 +57,10 @@ send_selected_flurst = function(go, formnummer, wz, target){
 }
 
 vorgangsnummer_input = function(flst){
+	clearMessageBox();
 	message([{ type: 'confirm', msg : '\
-		Bitte geben Sie eine gültige Vorgangsnummer an:<br><br>\
-		<input id="vorgangsnr" type="text">'
+		<? echo EIGENTUEMER_SEPARAT_MESSAGE; ?><br><br>\
+		<input id="vorgangsnr" type="text" style="width: 400px" maxlength="255">'
 	}],
 	0, 
 	0, 
@@ -70,11 +71,21 @@ vorgangsnummer_input = function(flst){
 }
 
 request_eigentuemer = function(flst){
-	var eigentuemer_auszuege = document.querySelectorAll('.auszug_' + flst);
-	[].forEach.call(eigentuemer_auszuege, function (a){
-		a.style.display = 'inline';
-  });
-	ahah('index.php', 'go=Flurstueck_GetEigentuemer&flurstkennz=' + flst + '&vorgangsnr=' + document.getElementById('vorgangsnr').value, new Array(document.getElementById('eigentuemer_' + flst)), new Array('sethtml'));
+	var vnr = document.getElementById('vorgangsnr').value;
+	if (
+		vnr == '' || 
+		vnr.indexOf(' ') != -1 || 
+		vnr.length < 7
+	) {
+		alert('Bitte geben Sie eine gültige Vorgangsnummer oder einen Grund an!');
+	}
+	else {
+		var eigentuemer_auszuege = document.querySelectorAll('.auszug_' + flst);
+		[].forEach.call(eigentuemer_auszuege, function (a){
+			a.style.display = 'inline';
+		});
+		ahah('index.php', 'go=Flurstueck_GetEigentuemer&flurstkennz=' + flst + '&vorgangsnr=' + document.getElementById('vorgangsnr').value, new Array(document.getElementById('eigentuemer_' + flst)), new Array('sethtml'));
+	}
 }
 
 backto = function(go){
@@ -1095,7 +1106,7 @@ hide_versions = function(flst){
 <input type="hidden" name="selected_layer_id" value="<? echo $this->formvars['selected_layer_id']; ?>">
 
 <?
-if($this->formvars['go'] != 'neu Laden' AND $this->formvars['go'] != 'Layer-Suche' AND $this->formvars['go'] != 'Layer-Suche_Suchen' AND $this->formvars['go'] != 'Sachdaten'){
+if (!in_array($this->formvars['go'], ['neu Laden', 'Layer-Suche', 'Layer-Suche_Suchen', 'Sachdaten', 'Sachdaten_speichern'])){
 ?>
 <input name="go" type="hidden" value="">
 <input type="hidden" name="go_backup" value="">
