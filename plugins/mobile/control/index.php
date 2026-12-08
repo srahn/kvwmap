@@ -6,6 +6,8 @@
 // mobile_get_layers
 // mobile_get_pmtiles
 // mobile_get_pmtiles_style
+// mobile_get_rolle
+// mobile_get_stelle
 // mobile_get_stellen
 // mobile_list_logs
 // mobile_reset_log
@@ -83,6 +85,20 @@ function go_switch_mobile($go) {
 			$GUI->sanitize(['log_name' => 'text']);
 			$GUI->mobile_set_sync_reset_needed($GUI->formvars['log_name']);
 			$GUI->output();
+		}
+		break;
+
+		/**
+		 * Fragt die Konfiguration der Rolle mit den dazugehörigen Layern und Hintergrundlayern ab und bildet daraus einen neuen hash.
+		 * Wenn ein Fehler auftritt wird success = false und eine Fehlermeldung in msg zurückgeliefert.
+		 * Falls ein hash mitgeschickt wurde wird dieser mit dem neuen verglichen. Falls sie gleich sind wird nur changed = false zurück gesendet.
+		 * Ansonsten wird success = true, changed = true und ein Objekt mit der Konfiguration zurückgeschickt.
+		 * Der Anwendungsfall wird nach jeder Synchronisation durch kvmobile aufgerufen um abzufragen ob es Änderungen an der Stelle oder den Layern gab.
+		 * Ist das der Fall wird der context der rolle in kvmobile komplett neu geladen.
+		 */
+		case 'mobile_get_rolle' : {
+			$result = $GUI->mobile_get_rolle();
+			echo json_encode($result);
 		}
 		break;
 
