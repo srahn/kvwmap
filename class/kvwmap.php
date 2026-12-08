@@ -21159,7 +21159,7 @@ class db_mapObj{
 					# eingebettete SubFormulare mit Primärschlüssel(n)
 					case 'SubFormEmbeddedPK' : {
 						$opt = [];
-						if (false and $attributes['options_struct'][$i] != null) {
+						if ($attributes['options_struct'][$i] != null) {
 							$opt = $attributes['options_struct'][$i];
 							$opt['subform_layer_id'] = $opt['ref_layer_id'];
 							unset($opt['ref_layer_id']);
@@ -21168,44 +21168,7 @@ class db_mapObj{
 							}
 							unset($opt['ref_keys']);
 							$opt['preview_attribute'] = $opt['vorschau'];
-							unset($opt['vorschaue']);
-						}
-						elseif ($attributes['options'][$i] != '') {
-							$options = explode(';', $attributes['options'][$i]);	# layer_id,pkey1,pkey2,preview_attribute; weitere Optionen // get_options
-							$subform = explode(',', $options[0]);
-							$opt['subform_layer_id'] = $subform[0];
-							for ($k = 1; $k < count($subform)-1; $k++) {
-								$opt['subform_pkeys'][] = $subform[$k];
-							}
-							$opt['preview_attribute'] = $subform[$k];
-							if ($options[1] != '') {
-								$further_options = explode(' ', $options[1]);				# die weiteren Optionen exploden (opt1 opt2 opt3)
-								for ($k = 0; $k < count($further_options); $k++) {
-									switch ($further_options[$k]) {
-										case 'no_new_window': {
-											$opt['no_new_window'] = true;
-										} break;
-										case 'embedded': {															# Subformular soll embedded angezeigt werden
-											$opt['embedded'] = true;
-										} break;
-										case 'list_edit': {															# nur Listen-Editier-Modus
-											$opt['list_edit'] = true;
-										} break;
-										case 'ref_edit': {															# die Referenzen sind direkt im SubForm editierbar
-											$opt['ref_edit'] = true;
-										} break;
-										case 'reload': {																# die komplette Sachdatenanzeige soll neu geladen werden
-											$opt['reload'] = true;
-										} break;
-										case 'no_subform_reload': {											# die SubForm-Liste soll nicht neu geladen werden
-											$opt['no_subform_reload'] = true;
-										} break;										
-										case 'show_count': {														# die Anzahl der Subform-Datensätze anzeigen
-											$opt['show_count'] = true;
-										} break;										
-									}
-								}
-							}
+							unset($opt['vorschau']);
 						}
 						// Die Optionen dem Attributes Array zuordnen
 						foreach ($opt as $key => $value) {
