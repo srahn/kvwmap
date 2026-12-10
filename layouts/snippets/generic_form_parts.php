@@ -344,6 +344,7 @@
 		}
 		switch ($attributes['form_element_type'][$j]){
 			case 'Textfeld' : {
+				include_once(CLASSPATH . 'FormObject.php');
 				$input_tool = false;
 				$title = '';
 				$funct = '';

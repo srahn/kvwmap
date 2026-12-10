@@ -698,22 +698,47 @@
 			$msg .= ' und Geltungsbereiche';
 		}
 
+		// Kopieren der hochgeladenen Dateien in die Zielverzeichnisse
 		$upload_path = $GUI->konvertierung->get_file_path('uploaded_xplan_gml');
-		$externereferenz_json = json_decode($GUI->konvertierung->plan->get('externereferenz_json'), JSON_OBJECT_AS_ARRAY);
-		foreach ($externereferenz_json as $item) {
-			if (!empty($item['referenzurl'])) {
-				$referenzfile = pathinfo($item['referenzurl'], PATHINFO_BASENAME);
-				$srcfile = $GUI->konvertierung->get_file_path('uploaded_xplan_gml') . $referenzfile;
-				$dstfile = SHAPEPATH . 'xplankonverter/plaene/' . $referenzfile;
-				if (!file_exists($srcfile)) {
-					$files = implode(', ', array_map('basename', array_filter(glob($GUI->konvertierung->get_file_path('uploaded_xplan_gml') . '/*'), 'is_file')));
-					send_error('Die in der externen Referenz bezeichnete Datei ' . $referenzfile . ' befand sich nicht in der hochgeladenen ZIP-Datei. Enthalten sind die folgenden: ' . $files . ' Passen Sie die Dateinamen ggf. an oder fügen Sie fehlende in der ZIP-Datei hinzu.', 'Planerzeugung abgebrochen');
-					exit;
+		$document_path = $GUI->konvertierung->get_file_path('uploaded_documents');
+		if (!is_dir($document_path)) {
+			mkdir($document_path, 0777, true);
+		}
+		$plaene_path = SHAPEPATH . 'xplankonverter/plaene/';
+		$uploaded_files = array_map('basename', array_filter(glob($upload_path . '*'), 'is_file'));
+		$externereferenz_files = array_map(function($item) { return pathinfo($item['referenzurl'], PATHINFO_BASENAME); }, json_decode($GUI->konvertierung->plan->get('externereferenz_json'), JSON_OBJECT_AS_ARRAY));
+		$internal_documents = array();
+
+		foreach ($uploaded_files AS $upload_file) {
+			if (pathinfo($upload_file, PATHINFO_EXTENSION) !== 'gml') { // Die gml-Datei bleibt in uploaded_xplan_gml
+				if (in_array($upload_file, $externereferenz_files, true)) {
+					// Die hochgeladene Datei kommt als externe Referenz im Plan vor. => Datei veröffentlichen
+					$dstpath = $plaene_path;
 				}
-				rename($srcfile, $dstfile);
-				$GUI->create_dokument_vorschau('local_img', pathinfo($dstfile));
+				else {
+					// Die hochgeladene Datei kommt nicht als externe Referenz im Plan vor. => als internens Dokument an Konvertierung hängen
+					$dstpath = $document_path;
+					$internal_documents[] = $upload_file;
+				}
+				rename($upload_path . $upload_file, $dstpath . $upload_file);
+				if (in_array(strtolower(pathinfo($upload_file, PATHINFO_EXTENSION)), array('pdf', 'png', 'jpg', 'jepg'))) {
+					$GUI->create_dokument_vorschau('local_img', pathinfo($dstpath . $upload_file));
+				}
 			}
 		}
+
+		foreach ($externereferenz_files as $externereferenz_file) {
+			if (!in_array($externereferenz_file, $uploaded_files)) {
+				send_error('Die in der externen Referenz bezeichnete Datei ' . $referenzfile . ' befand sich nicht in der hochgeladenen ZIP-Datei. Enthalten sind die folgenden: ' . implode(', ', $upload_files) . ' Passen Sie die Dateinamen ggf. an oder fügen Sie fehlende in der ZIP-Datei hinzu.', 'Planerzeugung abgebrochen');
+				exit;
+			}
+		}
+		if (count($internal_documents) > 0) {
+			$GUI->konvertierung->update_attr(array(
+				"dokumente = COALESCE(dokumente, '{}') || ARRAY['" . implode("','", array_map(function($document_file) use ($document_path) { return $document_path . $document_file . '&original_name=' . $document_file; }, $internal_documents)) . "']::varchar[]"
+			), true);
+		}
+
 		return $msg;
 	};
 
