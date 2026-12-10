@@ -1909,7 +1909,7 @@ class Cpdf
             if (($cacheDate + $this->cacheTimeout) >= time()) {
                 $this->debug('openFont: font cache found in '.$this->tempPath.'/'.$cachedFile);
                 $this->fonts[$font] = require $this->tempPath.'/'.$cachedFile;
-                if (isset($this->fonts[$font]['_version_']) && $this->fonts[$font]['_version_'] == 4) {
+                if (isset($this->fonts[$font]['_version_']) && $this->fonts[$font]['_version_'] == 12) {
                     // cache is valid - but without checking for a valid font path
                     return true;
                 }
@@ -2038,23 +2038,7 @@ class Cpdf
             return false;
         }
 
-        # fehlende Zeichenbreiten für Umlaute hinzufügen (Bug in PDF Class)
-        $encodingMap = [
-            223 => 'germandbls',
-            228 => 'adieresis',
-            246 => 'odieresis',
-            252 => 'udieresis',
-            255 => 'ydieresis',
-        ];
-
-        foreach ($encodingMap as $code => $glyphName) {
-            if (isset($cachedFont['C'][$glyphName])) {
-                $cachedFont['C'][$code] = $cachedFont['C'][$glyphName];
-                $cachedFont['codeToName'][$code] = $glyphName;
-            }
-        }
-
-        $cachedFont['_version_'] = 4;
+        $cachedFont['_version_'] = 12;
         // store the data in as cached file and in $this->fonts array
         $this->fonts[$font] = $cachedFont;
         $fp = fopen($this->tempPath.'/'.$cachedFile, 'w'); // use the temp folder to write cached font data
@@ -2063,6 +2047,141 @@ class Cpdf
 
         return true;
     }
+
+
+private function getWinAnsiGlyphName($code){
+    static $encoding = [
+        32 => 'space',
+        33 => 'exclam',
+        34 => 'quotedbl',
+        35 => 'numbersign',
+        36 => 'dollar',
+        37 => 'percent',
+        38 => 'ampersand',
+        39 => 'quotesingle',
+        40 => 'parenleft',
+        41 => 'parenright',
+        42 => 'asterisk',
+        43 => 'plus',
+        44 => 'comma',
+        45 => 'hyphen',
+        46 => 'period',
+        47 => 'slash',
+				150 => 'endash',
+        160 => 'space',
+        161 => 'exclamdown',
+        162 => 'cent',
+        163 => 'sterling',
+        164 => 'currency',
+        165 => 'yen',
+        166 => 'brokenbar',
+        167 => 'section',
+        168 => 'dieresis',
+        169 => 'copyright',
+        170 => 'ordfeminine',
+        171 => 'guillemotleft',
+        172 => 'logicalnot',
+        173 => 'hyphen',
+        174 => 'registered',
+        175 => 'macron',
+        176 => 'degree',
+        177 => 'plusminus',
+        178 => 'twosuperior',
+        179 => 'threesuperior',
+        180 => 'acute',
+        181 => 'mu',
+        182 => 'paragraph',
+        183 => 'periodcentered',
+        184 => 'cedilla',
+        185 => 'onesuperior',
+        186 => 'ordmasculine',
+        187 => 'guillemotright',
+        188 => 'onequarter',
+        189 => 'onehalf',
+        190 => 'threequarters',
+        191 => 'questiondown',
+        192 => 'Agrave',
+        193 => 'Aacute',
+        194 => 'Acircumflex',
+        195 => 'Atilde',
+        196 => 'Adieresis',
+        197 => 'Aring',
+        198 => 'AE',
+        199 => 'Ccedilla',
+        200 => 'Egrave',
+        201 => 'Eacute',
+        202 => 'Ecircumflex',
+        203 => 'Edieresis',
+        204 => 'Igrave',
+        205 => 'Iacute',
+        206 => 'Icircumflex',
+        207 => 'Idieresis',
+        208 => 'Eth',
+        209 => 'Ntilde',
+        210 => 'Ograve',
+        211 => 'Oacute',
+        212 => 'Ocircumflex',
+        213 => 'Otilde',
+        214 => 'Odieresis',
+        215 => 'multiply',
+        216 => 'Oslash',
+        217 => 'Ugrave',
+        218 => 'Uacute',
+        219 => 'Ucircumflex',
+        220 => 'Udieresis',
+        221 => 'Yacute',
+        222 => 'Thorn',
+        223 => 'germandbls',
+        224 => 'agrave',
+        225 => 'aacute',
+        226 => 'acircumflex',
+        227 => 'atilde',
+        228 => 'adieresis',
+        229 => 'aring',
+        230 => 'ae',
+        231 => 'ccedilla',
+        232 => 'egrave',
+        233 => 'eacute',
+        234 => 'ecircumflex',
+        235 => 'edieresis',
+        236 => 'igrave',
+        237 => 'iacute',
+        238 => 'icircumflex',
+        239 => 'idieresis',
+        240 => 'eth',
+        241 => 'ntilde',
+        242 => 'ograve',
+        243 => 'oacute',
+        244 => 'ocircumflex',
+        245 => 'otilde',
+        246 => 'odieresis',
+        247 => 'divide',
+        248 => 'oslash',
+        249 => 'ugrave',
+        250 => 'uacute',
+        251 => 'ucircumflex',
+        252 => 'udieresis',
+        253 => 'yacute',
+        254 => 'thorn',
+        255 => 'ydieresis',
+    ];
+
+    if ($code >= 48 && $code <= 57) {
+        return ['zero', 'one', 'two', 'three', 'four',
+                'five', 'six', 'seven', 'eight', 'nine'][$code - 48];
+    }
+
+    if ($code >= 65 && $code <= 90) {
+        return chr($code);
+    }
+
+    if ($code >= 97 && $code <= 122) {
+        return chr($code);
+    }
+
+    return $encoding[$code] ?? null;
+}
+
 
     /**
      * if the font is not loaded then load it and make the required object
@@ -2130,6 +2249,30 @@ class Cpdf
                     // then perhaps only the encoding has been set
                     $options['encoding'] = $encoding;
                 }
+
+								// Add missing character widths for WinAnsiEncoding.
+								if (
+									!$font['isUnicode']
+									&& (
+											!isset($options['encoding'])
+											|| $options['encoding'] === 'WinAnsiEncoding'
+									)
+									&& !isset($options['differences'])
+								) {
+									for ($code = 0; $code <= 255; $code++) {
+											$glyphName = $this->getWinAnsiGlyphName($code);
+
+											if (
+													$glyphName !== null
+													&& !isset($font['C'][$code])
+													&& isset($font['C'][$glyphName])
+											) {
+													$font['C'][$code] = $font['C'][$glyphName];
+													$font['codeToName'][$code] = $glyphName;
+											}
+									}
+								}
+
                 $fontObj = $this->numObj;
                 $this->o_font($fontObj, 'new', $options);
                 $font['fontNum'] = $this->numFonts;
@@ -2243,10 +2386,37 @@ class Cpdf
                     foreach ($tmp as $fk => $fv) {
                         $this->debug($fk.' : '.$fv);
                     }
-                    $this->o_font($fontObj, 'add', $tmp);
                 } elseif (!in_array(strtolower($fontName), $this->coreFonts)) {
                     $this->debug('selectFont: No pfb/ttf file found for "'.$fontName.'"', E_USER_WARNING);
                 }
+
+								// Add font information also for AFM fonts without PFB/TTF.
+								if (!$fbtype && !$font['isUnicode']) {
+
+									$widths = [];
+
+									for ($i = 0; $i <= 255; ++$i) {
+											$widths[] = isset($font['C'][$i])
+													? $font['C'][$i]
+													: 0;
+									}
+
+									// Create PDF object containing character widths
+									$widthid = ++$this->numObj;
+
+									$this->o_contents($widthid, 'new', 'raw');
+
+									$this->objects[$widthid]['c'] .= '[' . implode(' ', $widths) . ']';
+
+									$tmp = [
+											'BaseFont' => $font['FontName'],
+											'Widths' => $widthid,
+											'FirstChar' => 0,
+											'LastChar' => 255
+									];
+								}
+
+								$this->o_font($fontObj, 'add', $tmp);
 
                 // also set the differences here, note that this means that these will take effect only the
                 // first time that a font is selected, else they are ignored
@@ -3190,6 +3360,18 @@ class Cpdf
                 // then this character is being replaced by another
                 $cOrd = $this->fonts[$cf]['differences'][$cOrd];
             }
+
+						if (!$this->fonts[$cf]['isUnicode'] && $cOrd > 255) {
+							$converted = mb_convert_encoding(
+									mb_chr($cOrd, 'UTF-8'),
+									'Windows-1252',
+									'UTF-8'
+							);
+					
+							if (strlen($converted) == 1) {
+									$cOrd = ord($converted);
+							}
+						}
 
             if (isset($this->fonts[$cf]['C'][$cOrd])) {
                 $w += $this->fonts[$cf]['C'][$cOrd];
