@@ -10195,9 +10195,6 @@ class GUI {
 			$this->collection = $result['collection'];
 			$this->collection->delete();
 		}
-		$this->neuLaden();
-		$this->legende = $this->create_dynamic_legend();
-		$this->output();
 	}
 
 	/**
@@ -19042,6 +19039,10 @@ class GUI {
 	function deleteRollenlayer() {
 		$mapDB = new db_mapObj($this->Stelle->id, $this->user->id);
 		$mapDB->deleteRollenlayer($this->formvars['id'], $this->formvars['delete_rollenlayer_type']);
+		include_once(CLASSPATH . 'Collection.php');
+		foreach (Collection::find($this, "user_id = " . $this->user->id . " AND stelle_id = " . $this->Stelle->id) AS $collection) {
+			$this->delete_rolle_collection($collection->get_id());
+		}
 		$this->loadMap('DataBase');
 		$this->legende = $this->create_dynamic_legend();
 		$this->output();
