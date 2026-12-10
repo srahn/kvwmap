@@ -2416,6 +2416,9 @@ function go_switch($go, $exit = false) {
 					'selected_collection_id' => 'int'
 				]);
 				$GUI->delete_rolle_collection($GUI->formvars['selected_collection_id']);
+				$this->neuLaden();
+				$this->legende = $this->create_dynamic_legend();
+				$this->output();
 			} break;
 
 			case 'share_rollenlayer': {
