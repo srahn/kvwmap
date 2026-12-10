@@ -3,6 +3,7 @@
 	$this->activatelayer = 'Activate layer';
 	$this->activatequery = 'Activate query';
 	$this->attributeditor = 'Attribut editor';
+	$this->removeCollection = "Remove Layer Collection";
 	$this->klassen = 'Classes';
 	$this->stellenzuweisung = 'Usergroups';
 	$this->deactivateAllClasses = 'deactivate classes';

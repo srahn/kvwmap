@@ -569,7 +569,6 @@ class PgObject {
 			},
 			$this->getValues()
 		);
-
 		$sql = "
 			INSERT INTO " . $this->qualifiedTableName . " (
 				" . implode(', ', array_map(function($key) { return '"' . $key . '"'; }, $this->getKeys())) . "

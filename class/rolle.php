@@ -101,13 +101,50 @@ class rolle {
 	function setGroupStatus($formvars) {
 		$group_id = $formvars['group'];
 		[$id_value, $id_type] = split_id($group_id);
+		include_once(CLASSPATH . 'PgObject.php');
 		if ($id_type === 'collection') {
-			$table_name = 'collections2rolle';
-			$id_column = 'collection_id';
+			$table_name = 'collections';
+			$id_column = 'id';
+			include_once(CLASSPATH . 'Collection.php');
+			$result = Collection::find_by_id($this->gui_object, $id_value);
+			if (!$result['success']) {
+				return array(
+					'success' => false,
+					'msg' => 'Fehler: ' . $result['msg']
+				);
+			}
+			if ($result['collection']->get_id() == '') {
+				return array(
+					'success' => false,
+					'msg' => 'Collection mit id ' . $id_value . ' nicht gefunden.'
+				);
+			}
+			if (is_null($result['collection']->get('stelle_id')) OR is_null($result['collection']->get('user_id'))) {
+				$table_name = 'collections2rolle';
+				$id_column = 'collection_id';
+			}
 		}
 		elseif ($id_type === 'collection_group') {
-			$table_name = 'collection_groups2rolle';
-			$id_column = 'collection_group_id';
+			$table_name = 'collection_groups';
+			$id_column = 'id';
+			include_once(CLASSPATH . 'CollectionGroup.php');
+			$result = CollectionGroup::find_by_id($this->gui_object, $id_value);
+			if (!$result['success']) {
+				return array(
+					'success' => false,
+					'msg' => 'Fehler: ' . $result['msg']
+				);
+			}
+			if ($result['collection_group']->get_id() == '') {
+				return array(
+					'success' => false,
+					'msg' => 'Collection Group mit id ' . $id_value . ' nicht gefunden.'
+				);
+			}
+			if (is_null($result['collection_group']->get('stelle_id')) OR is_null($result['collection_group']->get('user_id'))) {
+				$table_name = 'collection_groups2rolle';
+				$id_column = 'collection_group_id';
+			}
 		}
 		else {
 			// normale Layergruppen
@@ -1604,6 +1641,7 @@ class rolle {
 	}
 
 	function setAktivLayer($formvars, $stelle_id, $user_id, $ignore_rollenlayer = false) {
+		include_once(CLASSPATH . 'PgObject.php');
 		$this->layerset = $this->getLayer('');
 		if (!$ignore_rollenlayer AND $rollenlayer = $this->getRollenLayer('', NULL)) {
 			$this->layerset['layer_ids'] = $this->layerset['layer_ids'] + $rollenlayer['layer_ids'];
@@ -1616,19 +1654,39 @@ class rolle {
 			if ($aktiv_status !== '') {
 				$aktiv_status = (int)$aktiv_status + (int)$requires_status;
 				if ($id_type === 'collection_layer') {
+					include_once(CLASSPATH . 'CollectionLayer.php');
+					$table_name = 'collection_layer';
+					$id_column = 'id';
+					$result = CollectionLayer::find_by_id($this->gui_object, $id_value);
+					if (!$result['success']) {
+						return 0;
+					}
+					if ($result['collection_layer']->get_id() == NULL) {
+						return 0;
+					}
+					if (is_null($result['collection_layer']->get('stelle_id')) OR is_null($result['collection_layer']->get('user_id'))) {
+						// update rollen des collection layers
+						$table_name = 'collection_layer2rolle';
+						$id_column = 'collection_layer_id';
+					}
 					$sql = "
 						UPDATE
-							kvwmap.collection_layer2rolle clr
+							kvwmap." . $table_name . " t
 						SET
 							aktivstatus = $1
 						WHERE
-							clr.user_id = $2 AND
-							clr.stelle_id = $3 AND
-							clr.collection_layer_id = $4
+							t.user_id = $2 AND
+							t.stelle_id = $3 AND
+							t." . $id_column . " = $4
 					";
-					$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
+					$params = array(
+						$aktiv_status,
+						$this->user_id,
+						$this->stelle_id,
+						$id_value
+					);
 					$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern der aktiven Collectionlayer zur Rolle:", 4);
-					$this->database->execSQL($sql, 4, $this->loglevel, false, $this->database->prepared_params);
+					$this->database->execSQL($sql, 4, $this->loglevel, false, $params);
 				}
 				elseif ($id_type === 'layer') {
 					$sql ="
@@ -1648,7 +1706,7 @@ class rolle {
 								ul.requires = $4
 							)
 					";
-					$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
+					$params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
 					$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern der aktiven Layer zur Rolle:", 4);
 				}
 				else {
@@ -1662,70 +1720,142 @@ class rolle {
 							stelle_id = $3 AND
 							id = $4
 					";
-					$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
+					$params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
 					$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern der aktiven Rollenlayer zur Rolle:",4);
 				}
-				$this->database->execSQL($sql, 4, $this->loglevel, false, $this->database->prepared_params);
+				$this->database->execSQL($sql, 4, $this->loglevel, false, $params);
 			}
 		}
 		foreach ($formvars['group_checkbox'] as $group_id => $aktiv_status) {
 			[$id_value, $id_type] = split_id($group_id);
 			if ($id_type === 'collection_layer') {
+				// update collection_layer
+				$table_name = 'collection_layer';
+				$id_column = 'id';
+				include_once(CLASSPATH . 'CollectionLayer.php');
+				$result = CollectionLayer::find_by_id($this->gui_object, $id_value);
+				if (!$result['success']) {
+					return 0;
+				}
+				if ($result['collection_layer']->get_id() == NULL) {
+					return 0;
+				}
+				if (is_null($result['collection_layer']->get('stelle_id')) OR is_null($result['collection_layer']->get('user_id'))) {
+					// update rollen des collection layers
+					$table_name = 'collection_layer2rolle';
+					$id_column = 'collection_layer_id';
+				}
 				$sql = "
 					UPDATE
-						kvwmap.collection_layer2rolle clr
+						kvwmap." . $table_name . " t
 					SET
 						aktivstatus = $1
 						" . ($aktiv_status == 0 ? ', querystatus = 0' : '') . "
 					WHERE
-						clr.user_id = $2 AND
-						clr.stelle_id = $3 AND
-						clr.collection_layer_id = $4
+						t.user_id = $2 AND
+						t.stelle_id = $3 AND
+						t." . $id_column . " = $4
 				";
-				$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
+				$params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
 				$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern des aktiven Collection Layers zur Rolle:", 4);
-				$this->database->execSQL($sql, 4, $this->loglevel, false, $this->database->prepared_params);
+				$this->database->execSQL($sql, 4, $this->loglevel, false, $params);
+				// echo "<br>SQL zum Update des Status des collection layers in Tabelle " . $table_name . ": " . $this->database->get_prepared_sql($sql, $params);
 			}
 			elseif ($id_type === 'collection') {
+				// update collection layer der collection
+				$table_name = 'collection_layer';
+				$id_column = 'id';
+				include_once(CLASSPATH . 'Collection.php');
+				$result = Collection::find_by_id($this->gui_object, $id_value);
+				if (!$result['success']) {
+					return array(
+						'success' => false,
+						'msg' => 'Fehler: ' . $result['msg']
+					);
+				}
+				if ($result['collection']->get_id() == '') {
+					return array(
+						'success' => false,
+						'msg' => 'Collection mit id ' . $id_value . ' nicht gefunden.'
+					);
+				}
+				if (is_null($result['collection']->get('stelle_id')) OR is_null($result['collection']->get('user_id'))) {
+					// update rollen der collection layers der collection
+					$table_name = 'collection_layer2rolle';
+					$id_column = 'collection_layer_id';
+				}
 				$sql = "
 					UPDATE
-						kvwmap.collection_layer2rolle clr
+						kvwmap." . $table_name . " t
 					SET
 						aktivstatus = $1
 						" . ($aktiv_status == 0 ? ', querystatus = 0' : '') . "
 					FROM
 						kvwmap.collection_layer cl
 					WHERE
-						clr.collection_layer_id = cl.id AND
-						clr.user_id = $2 AND
-						clr.stelle_id = $3 AND
-						cl.collection_id = $4
+						t.user_id = $2 AND
+						t.stelle_id = $3 AND
+						cl.collection_id = $4 AND
+						t." . $id_column . " = cl.id
 				";
-				$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
+				$params = array(
+					$aktiv_status,
+					$this->user_id,
+					$this->stelle_id,
+					$id_value
+				);
 				$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern der aktiven Collection Groups und Layer zur Rolle:", 4);
-				$this->database->execSQL($sql, 4, $this->loglevel, false, $this->database->prepared_params);
+				$this->database->execSQL($sql, 4, $this->loglevel, false, $params);
+				// echo "<br>SQL zum Update des Status der collection layer der collection in Tabelle " . $table_name . ": " . $this->database->get_prepared_sql($sql, $params);
 			}
 			elseif ($id_type === 'collection_group') {
+				// update collection layer der collection group
+				$table_name = 'collection_layer';
+				$id_column = 'id';
+				include_once(CLASSPATH . 'CollectionGroup.php');
+				$result = CollectionGroup::find_by_id($this->gui_object, $id_value);
+				if (!$result['success']) {
+					return array(
+						'success' => false,
+						'msg' => 'Fehler: ' . $result['msg']
+					);
+				}
+				if ($result['collection_group']->get_id() == '') {
+					return array(
+						'success' => false,
+						'msg' => 'Collection Group mit id ' . $id_value . ' nicht gefunden.'
+					);
+				}
+				if (is_null($result['collection_group']->get('stelle_id')) OR is_null($result['collection_group']->get('user_id'))) {
+					// update rollen der collection group
+					$table_name = 'collection_layer2rolle';
+					$id_column = 'collection_layer_id';
+				}
 				$sql = "
 					UPDATE
-						kvwmap.collection_layer2rolle clr
+						kvwmap." . $table_name . " t
 					SET
 						aktivstatus = $1
 						" . ($aktiv_status == 0 ? ', querystatus = 0' : '') . "
 					FROM
 						kvwmap.collection_groups cg JOIN
-						kvwmap.u_groups g ON g.id = cg.group_id JOIN
-						kvwmap.layer l ON l.gruppe = g.id JOIN
-						kvwmap.collection_layer cl ON cl.layer_id = l.layer_id AND cl.collection_id = cg.collection_id
+						kvwmap.u_groups g ON cg.group_id = g.id JOIN
+						kvwmap.collection_layer cl ON cl.collection_id = cg.collection_id JOIN
+						kvwmap.layer l ON cl.layer_id = l.layer_id AND l.gruppe = g.id
 					WHERE
-						clr.collection_layer_id = cl.id AND
-						clr.user_id = $2 AND
-						clr.stelle_id = $3 AND
-						cg.id = $4
+						t.user_id = $2 AND
+						t.stelle_id = $3 AND
+						cg.id = $4 AND
+						t." . $id_column . " = cl.id
 				";
-				$this->database->prepared_params = array($aktiv_status, $this->user_id, $this->stelle_id, $id_value);
+				$params = array(
+					$aktiv_status,
+					$this->user_id,
+					$this->stelle_id,
+					$id_value
+				);
 				$this->debug->write("<p>file:rolle.php class:rolle->setAktivLayer - Speichern der Layer der aktiven Collection Group zur Rolle:", 4);
-				$this->database->execSQL($sql, 4, $this->loglevel, false, $this->database->prepared_params);
+				$this->database->execSQL($sql, 4, $this->loglevel, false, $params);
 			}
 			else {
 				// normale Layergruppe
@@ -1827,6 +1957,7 @@ class rolle {
 							layer_id = $4
 					";
 					$this->database->prepared_params = array($query_status, $this->user_id, $this->stelle_id, $id_value);
+					// echo "<br>SQL zum Update des Status in collection layer der collection in Tabelle " . $table_name . ": " . $this->database->get_prepared_sql($sql, $params);
 				}
 				else {
 					// rollenlayer

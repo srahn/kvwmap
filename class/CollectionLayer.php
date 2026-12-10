@@ -14,14 +14,18 @@ class CollectionLayer extends PgObject {
 		$this->where = "";
 	}
 
-	public static function generate($gui, $collection_id, $layer_id) {
+	public static function generate($gui, $collection_id, $layer_id, $stelle_id, $user_id, $aktivstatus = 1) {
 		$collection_layer = new CollectionLayer($gui);
-		$result = $collection_layer->create(
-			array(
-				'collection_id' => $collection_id,
-				'layer_id' => $layer_id
-			)
+		$data = array(
+			'collection_id' => $collection_id,
+			'layer_id' => $layer_id,
+			'aktivstatus' => $aktivstatus
 		);
+		if ($stelle_id AND $user_id) {
+			$data['stelle_id'] = $stelle_id;
+			$data['user_id'] = $user_id;
+		}
+		$result = $collection_layer->create($data);
 		if (!$result['success']) {
 			return $result;
 		}

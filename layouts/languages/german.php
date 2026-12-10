@@ -4,6 +4,7 @@
 	$this->activatequery = 'Dieses Thema abfragbar schalten';
 	$this->attributeditor = 'Attributeditor';
 	$this->klassen = 'Klassen';
+	$this->removeCollection = "Plan entfernen";
 	$this->stellenzuweisung = 'Stellen-Zuweisung';
 	$this->deactivateAllClasses = 'Klassen deaktivieren';
 	$this->deactivatelayer = 'Dieses Thema ausschalten';

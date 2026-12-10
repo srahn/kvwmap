@@ -1088,6 +1088,9 @@ class GUI {
 							<li>
 								<a href="javascript:void(0);" onclick="zoomToMaxCollectionExtent(' . $this->formvars['collection_id'] . ')">' . ucfirst($this->FullCollectionExtent) . '</a>
 							</li>
+							<li>
+								<a href="javascript:void(0);" onmouseup="Bestaetigung(\'index.php?go=delete_rolle_collection&selected_collection_id=' . $this->formvars['collection_id'] . '\', \'Plan wirklich entfernen?\')">' . ucfirst($this->removeCollection) . '</a>
+							</li>
 						</ul>
 					</td>
 				</tr>
@@ -1421,7 +1424,7 @@ class GUI {
 		else {
 			// Layer in Zeichenreihenfolge in Gruppen
 			$legend = '';
-			foreach($this->groupset as $group) {
+			foreach ($this->groupset as $group) {
 				if ($group['obergruppe'] == '') {
 					$legend .= $this->create_group_legend($group['id']);
 				}
@@ -1470,23 +1473,23 @@ class GUI {
 								>' . html_umlaute($groupname) . '
 									<i id="test_' . $group_id . '" class="fa fa-bars" style="display: none;"></i>
 								</a-->' . html_umlaute($groupname) . ' ' . ($import_types[$groupname] != NULL ? '<a href="javascript:deleteRollenlayer(\'' . $import_types[$groupname] . '\');"><i class="fa fa-trash pointer" title="alle entfernen"></i></a>' : '');
-						if ($id_type === 'collection') {
-							$collection_id = $id_value;
-							$legend .= '
-								<a href="javascript:getCollectionOptions(' . $collection_id . ')"><i id="collection_options_button_' . $collection_id . '" class="fa fa-bars" title="Optionen"></i></a>
-								<div style="position:static; float:right" id="collection_options_' . $collection_id . '"><div class="layerOptions" id="collection_options_content_' . $collection_id . '"></div></div>';
-						}
-						$legend .= '
-								</span>
+								if ($id_type === 'collection') {
+									$collection_id = $id_value;
+									$legend .= '
+										<a href="javascript:getCollectionOptions(' . $collection_id . ')"><i id="collection_options_button_' . $collection_id . '" class="fa fa-bars" title="Optionen"></i></a>
+										<div style="position:static; float:right" id="collection_options_' . $collection_id . '"><div class="layerOptions" id="collection_options_content_' . $collection_id . '"></div></div>';
+								}
+								$legend .= '
+							</span>
 					</td>
 				</tr>
 				<tr>
 					<td>
 						<div id="layergroupdiv_'.$group_id.'" style="width:100%; padding-left: 4px;'.(($groupstatus != 1 AND value_of($this->group_has_active_layers, $group_id) != '') ? 'display: none' : '').'"><table cellspacing="0" cellpadding="0">';
 		$layercount = count_or_0($this->layerset['layers_of_group'][$group_id] ?: []);
-		if($groupstatus == 1 OR value_of($this->group_has_active_layers, $group_id) != ''){		# Gruppe aufgeklappt oder hat aktive Layer
-			if(value_of($this->groupset[$group_id], 'untergruppen') != ''){
-				for($u = 0; $u < count($this->groupset[$group_id]['untergruppen']); $u++){			# die Untergruppen rekursiv durchlaufen
+		if ($groupstatus == 1 OR value_of($this->group_has_active_layers, $group_id) != '') { // Gruppe aufgeklappt oder hat aktive Layer
+			if (value_of($this->groupset[$group_id], 'untergruppen') != '') {
+				for ($u = 0; $u < count($this->groupset[$group_id]['untergruppen']); $u++) { // die Untergruppen rekursiv durchlaufen
 					$legend .= '<tr><td colspan="3"><table cellspacing="0" cellpadding="0" style="width:100%"><tr><td><img src="'.GRAPHICSPATH.'leer.gif" width="6" height="1" border="0"></td><td style="width: 100%">';
 					$legend .= $this->create_group_legend($this->groupset[$group_id]['untergruppen'][$u]);
 					$legend .= '</td></tr></table></td></tr>';
@@ -2411,7 +2414,7 @@ class GUI {
 				if (value_of($this->formvars, 'nurAufgeklappteLayer') == '') {
 					$this->groupset = $mapDB->read_all_groups();
 				}
-				// echo '<p>Alle Gruppen: ' . print_r($this->groupset, true);
+				// echo '<p>Alle Gruppen: ' . print_r(array_map(function($group) { return $group['gruppenname']; }, $this->groupset), true);
 
 				# Filter für read_Layer
 				$mapDB->nurAktiveLayer = ($this->user->rolle->hide_deactivated_layers OR value_of($this->formvars, 'nurAktiveLayer'));
@@ -2434,6 +2437,8 @@ class GUI {
 					$layerset['list'] = array_merge($layerset['list'], $collectionlayer['list']);
 					$rollenlayer = $mapDB->read_RollenLayer();
 					$layerset['list'] = array_merge($layerset['list'], $rollenlayer);
+					$rollencollectionlayer = $mapDB->read_RollenCollectionLayer(count($layerset['list']));
+					$layerset['list'] = array_merge($layerset['list'], $rollencollectionlayer['list']);
 					$layerset['anzLayer'] = count($layerset['list']);
 				}
 
@@ -2464,7 +2469,6 @@ class GUI {
 							}
 						}
 					}
-
 					if (value_of($layerset['list'][$i], 'requires') != '') {
 						$layerset['list'][$i]['aktivstatus'] = $layerset['layer_ids'][$layerset['list'][$i]['requires']]['aktivstatus'];
 						$layerset['list'][$i]['showclasses'] = $layerset['layer_ids'][$layerset['list'][$i]['requires']]['showclasses'];
@@ -10179,6 +10183,21 @@ class GUI {
 		$this->collection->delete();
 		rolle::clear_groups2rolle($this->pgdatabase);
 		$this->collections_anzeigen();
+	}
+
+	function delete_rolle_collection($collection_id) {
+		include_once(CLASSPATH . 'Collection.php');
+		$result = Collection::find_by_id($this, $collection_id);
+		if (!$result['success']) {
+			$this->add_message('error', $result['msg']);
+		}
+		else {
+			$this->collection = $result['collection'];
+			$this->collection->delete();
+		}
+		$this->neuLaden();
+		$this->legende = $this->create_dynamic_legend();
+		$this->output();
 	}
 
 	/**
@@ -19395,91 +19414,104 @@ class GUI {
 	 * 		id: int // ID of the layer
 	 * 	}> $layers 													The layer_ids that shall belong to the collection. Array kann have optionally more assoziative Ellements.
 	 * @param Integer $stelle_id						The stelle_id the collection shall belong to. (optional default null) If null $this->Stelle->id will be used
-	 * @param String $extent 								The maximum spatial extent of that collection as bounding box with minx, miny, maxx, maxy separated by comma. (optional default null)
+	 * @param String $extent 								Optional the maximum spatial extent of that collection as bounding box with minx, miny, maxx, maxy separated by comma. (optional default null)
+	 * @param String $user_id 							Optional a user_id to specify that the collection shall belong only to a specific rolle in Stelle defined by $stelle_id.
 	 */
-	function create_collection($name, $group_id, $filter, $layers, $stelle_id, $extent = null) {
+	function create_collection($name, $group_id, $filter, $layers, $stelle_id, $extent = null, $user_id = null) {
 		// echo "\nCreate collection " . $name . " with " . count($layers_with_content) . " collection_layers and filter: " . $filter;
 		include_once(CLASSPATH . 'Collection.php');
 		include_once(CLASSPATH . 'CollectionLayer.php');
-		$stelle_id = $stelle_id ?: $this->Stelle->id;
 		$result = Collection::generate(
 			$this,
 			$name,
 			$group_id,
 			$filter,
-			$extent
+			$extent,
+			$stelle_id,
+			$user_id
 		);
 		if (! $result['success']) {
 			return $result;
 		}
+		$stelle_id = $stelle_id ?: $this->Stelle->id;
 		$collection = $result['collection'];
-		$result = $collection->add_to_rollen($stelle_id);
-		if (! $result['success']) {
-			return $result;
-		}
-		$result = $collection->add_group_to_rollen($stelle_id);
-		if (! $result['success']) {
-			$collection->delete();
-			return $result;
-		}
-
-		foreach ($layers AS $layer) {
-			$result = CollectionLayer::generate($this, $collection->get_id(), $layer['id']);
+		$is_stelle_collection = ($user_id === null); // If user_id is null, it is a collection for stelle, otherwise it is a collection for a specific rolle.
+		if ($is_stelle_collection) {
+			$result = $collection->add_to_rollen($stelle_id);
 			if (! $result['success']) {
 				return $result;
 			}
-			$collection_layer = $result['collection_layer'];
-			$result = $collection_layer->add_to_rollen($stelle_id);
+			$result = $collection->add_group_to_rollen($stelle_id);
+			if (! $result['success']) {
+				$collection->delete();
+				return $result;
+			}
+		}
+		foreach ($layers AS $layer) {
+			$result = CollectionLayer::generate($this, $collection->get_id(), $layer['id'], $stelle_id, $user_id);
 			if (! $result['success']) {
 				return $result;
+			}
+			if ($is_stelle_collection) {
+				$collection_layer = $result['collection_layer'];
+				$result = $collection_layer->add_to_rollen($stelle_id);
+				if (! $result['success']) {
+					return $result;
+				}
 			}
 		}
 
 		$sql = "
-			INSERT INTO kvwmap.collection_groups (collection_id, group_id, \"order\")
+			INSERT INTO kvwmap.collection_groups (collection_id, group_id, \"order\", stelle_id, user_id)
 			SELECT DISTINCT
 				c.id,
 				g.id,
-				g.\"order\"
+				g.\"order\",
+				" . ($is_stelle_collection ? "NULL" : $stelle_id) . " AS stelle_id,
+				" . ($is_stelle_collection ? "NULL" : $user_id) . " AS user_id
 			FROM
 				kvwmap.layer l JOIN
-				kvwmap.u_groups g ON g.id = l.gruppe JOIN
+				kvwmap.u_groups g ON g.id = l.gruppe JOIN				
 				kvwmap.collection_layer cl ON cl.layer_id = l.layer_id JOIN
-				kvwmap.collection_layer2rolle clr ON clr.collection_layer_id = cl.id JOIN
-				kvwmap.used_layer ul ON ul.layer_id = l.layer_id AND ul.stelle_id = clr.stelle_id JOIN
-				kvwmap.collections c ON c.id = cl.collection_id JOIN
-				kvwmap.collections2rolle cr ON cr.collection_id = c.id AND cr.stelle_id = clr.stelle_id AND cr.user_id = clr.user_id 
+				kvwmap.used_layer ul ON ul.layer_id = l.layer_id AND ul.stelle_id = cl" . ($is_stelle_collection ? "r" : "") . ".stelle_id JOIN
+				kvwmap.collections c ON c.id = cl.collection_id"
+				. ($is_stelle_collection ?
+				"JOIN kvwmap.collections2rolle cr ON cr.collection_id = c.id AND cr.stelle_id = clr.stelle_id AND cr.user_id = clr.user_id JOIN
+				kvwmap.collection_layer2rolle clr ON clr.collection_layer_id = cl.id" : "") . "
 			WHERE
 				c.id = $1
 		";
-		$result = $this->pgdatabase->execSQL($sql, 4, 1, false, array($collection->get_id()));
-		if (!$result['success']) {
-			return $result;
+		$params = array(
+			$collection->get_id()
+		);
+		$result = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		// echo '<br>SQL zum Anlegen der collection_groups: ' . $this->pgdatabase->get_prepared_sql($sql, $params);	
+		if ($is_stelle_collection) {
+			if (!$result['success']) {
+				return $result;
+			}
+			$sql = "
+				INSERT INTO kvwmap.collection_groups2rolle (collection_group_id, stelle_id, user_id, status)
+				SELECT
+					cg.id AS collection_group_id,
+					cr.stelle_id,
+					cr.user_id,
+					1 AS status
+				FROM
+					kvwmap.collection_groups cg JOIN
+					kvwmap.collections2rolle cr ON cr.collection_id = cg.collection_id
+				WHERE
+					cg.collection_id = $1
+				ORDER BY
+					cr.stelle_id,
+					cr.user_id,
+					cg.id 
+			";
+			$result = $this->pgdatabase->execSQL($sql, 4, 1, false, array($collection->get_id()));
+			if (!$result['success']) {
+				return $result;
+			}
 		}
-		$sql = "
-			INSERT INTO kvwmap.collection_groups2rolle (collection_group_id, stelle_id, user_id, status)
-			SELECT
-				cg.id AS collection_group_id,
-				cr.stelle_id,
-				cr.user_id,
-				1 AS status
-			FROM
-				kvwmap.collection_groups cg JOIN
-				kvwmap.collections2rolle cr ON cr.collection_id = cg.collection_id
-			WHERE
-				cg.collection_id = $1
-			ORDER BY
-				cr.stelle_id,
-				cr.user_id,
-				cg.id 
-		";
-		$result = $this->pgdatabase->execSQL($sql, 4, 1, false, array($collection->get_id()));
-		if (!$result['success']) {
-			return $result;
-		}
-
-
-
 		return array(
 			'success' => true,
 			'msg' => 'Collection mit id: ' . $collection->get_id() . ' mit ' . count($layers) . ' Collection Layern angelegt und der Stelle ' . $stelle_id . ' zugeordnet.',
@@ -19534,6 +19566,97 @@ class db_mapObj{
 #		echo '<br>ref: ' . print_r($this->referenceMap, true);
     return $rs;
   }
+
+	function read_CollectionGroups($all = false, $order = '', $where = 'true') {
+		global $language;
+		if ($language != 'german') {
+			$language = str_replace('-', '_', $language);
+			$gruppenname_column = "
+			CASE
+				WHEN g.gruppenname_" . $language . " != \"\" THEN g.gruppenname_" . $language . "
+				ELSE g.gruppenname
+			END";
+		}
+		else {
+			$gruppenname_column = "g.gruppenname";
+		}
+		$sql = "
+			SELECT
+				'cg_' || cg.id::text AS id,
+				" . $gruppenname_column . " AS gruppenname,
+				'c_' || c.id::text AS obergruppe,
+				false AS selectable_for_shared_layers,
+				true AS checkbox" .
+				(!$all ? ", cgr.status" : "") . "
+			FROM
+				kvwmap.collection_groups AS cg JOIN
+				kvwmap.collections AS c ON c.id = cg.collection_id JOIN
+				kvwmap.u_groups g ON g.id = cg.group_id" . ($all ? "" : " JOIN
+				kvwmap.collection_groups2rolle AS cgr ON cg.id = cgr.collection_group_id") . "
+			WHERE
+				c.user_id IS NULL AND c.stelle_id IS NULL AND
+				" . $where . ($all ? "" : " AND
+				cgr.stelle_id = " . $this->Stelle_ID . " AND
+				cgr.user_id = " . $this->User_ID) . "
+			ORDER BY " .
+				($order != '' ? replace_semicolon($order) : 'cg."order"') . "
+		";
+		// echo "<br>SQL zur Abfrage der Collection Groups: " . $sql;
+		$ret = $this->db->execSQL($sql, 4, 0, true);
+		$groups = array();
+		while ($rs = pg_fetch_assoc($ret[1])) {
+			$groups[$rs['id']]['status'] = value_of($rs, 'status');
+			$groups[$rs['id']]['gruppenname'] = $rs['gruppenname'];
+			$groups[$rs['id']]['obergruppe'] = $rs['obergruppe'];
+			$groups[$rs['id']]['id'] = $rs['id'];
+			$groups[$rs['id']]['selectable_for_shared_layers'] = ($rs['selectable_for_shared_layers'] == 't');
+			$groups[$rs['id']]['checkbox'] = ($rs['checkbox'] == 't');
+			if ($rs['obergruppe']) {
+				$groups[$rs['obergruppe']]['untergruppen'][] = $rs['id'];
+			}
+		}
+		$this->anzGroups = count($groups);
+		return $groups;
+	}
+
+	function read_Collections($all = false, $order = '', $where = 'true') {
+		$gruppenname_column = "replace(c.bezeichnung, 'BPlan ', '')";
+		$sql ="
+			SELECT
+				'c_' || c.id::text AS id,
+				" . $gruppenname_column . " AS gruppenname,
+					c.group_id AS obergruppe,
+				false AS selectable_for_shared_layers,
+				true AS checkbox" .
+				(!$all ? ", cr.status" : "") . "
+			FROM
+				kvwmap.collections c". ($all ? "" : " JOIN
+				kvwmap.collections2rolle AS cr ON cr.collection_id = c.id") . "
+			WHERE
+				c.stelle_id IS NULL AND c.user_id IS NULL AND
+				" . $where . ($all ? "" : " AND
+				cr.stelle_id = " . $this->Stelle_ID . " AND
+				cr.user_id = " . $this->User_ID) . "
+			ORDER BY " .
+				($order != '' ? replace_semicolon($order) : "c.bezeichnung") . "
+		";
+		// echo "SQL zur Abfrage der Collections: " . $sql;
+		$ret = $this->db->execSQL($sql, 4, 0, true);
+		$groups = array();
+		while ($rs = pg_fetch_assoc($ret[1])) {
+			$groups[$rs['id']]['status'] = value_of($rs, 'status');
+			$groups[$rs['id']]['gruppenname'] = $rs['gruppenname'];
+			$groups[$rs['id']]['obergruppe'] = $rs['obergruppe'];
+			$groups[$rs['id']]['id'] = $rs['id'];
+			$groups[$rs['id']]['selectable_for_shared_layers'] = ($rs['selectable_for_shared_layers'] == 't');
+			$groups[$rs['id']]['checkbox'] = ($rs['checkbox'] == 't');
+			if ($rs['obergruppe']) {
+				$groups[$rs['obergruppe']]['untergruppen'][] = $rs['id'];
+			}
+		}
+		$this->anzGroups = count($groups);
+		return $groups;
+	}
 
 	function read_CollectionLayer($i) {
 		global $language;
@@ -19630,15 +19753,21 @@ class db_mapObj{
 				kvwmap.collections2rolle cr ON cr.collection_id = c.id AND cr.stelle_id = clr.stelle_id AND cr.user_id = clr.user_id JOIN
 				kvwmap.collection_groups cg ON c.id = cg.collection_id AND cg.group_id = g.id
 			WHERE
-				clr.stelle_id = " . $this->Stelle_ID . " AND
-				clr.user_id = " . $this->User_ID . "
+				cl.stelle_id IS NULL AND
+				cl.user_id IS NULL AND
+				clr.stelle_id = $1 AND
+				clr.user_id = $2
 			ORDER BY
 				c.id,
 				l.drawingorder
 		";
 		// echo '<br>SQL zur Abfrage der CollectionLayer: ' . $sql;
+		$params = array(
+			$this->Stelle_ID,
+			$this->User_ID
+		);
 		$this->debug->write("<p>file:kvwmap class:db_mapObj->read_CollectionLayer - Lesen der CollectionLayer der Rolle:<br>", 4);
-		$ret = $this->db->execSQL($sql, 4, 0, true);
+		$ret = $this->db->execSQL($sql, 4, 0, true, $params);
 		$collection_layer = array();
 		$collection_layer['list'] = array();
 		while ($rs = pg_fetch_assoc($ret[1])) {
@@ -19683,45 +19812,7 @@ class db_mapObj{
 		return $collection_layer;
 	}
 
-	function read_Collections($all = false, $order = '', $where = 'true') {
-		$gruppenname_column = "replace(c.bezeichnung, 'BPlan ', '')";
-		$sql ="
-			SELECT
-				'c_' || c.id::text AS id,
-				" . $gruppenname_column . " AS gruppenname,
-					c.group_id AS obergruppe,
-				false AS selectable_for_shared_layers,
-				true AS checkbox" .
-				(!$all ? ", cr.status" : "") . "
-			FROM
-				kvwmap.collections c". ($all ? "" : " JOIN
-				kvwmap.collections2rolle AS cr ON cr.collection_id = c.id") . "
-			WHERE
-				" . $where . ($all ? "" : " AND
-				cr.stelle_id = " . $this->Stelle_ID . " AND
-				cr.user_id = " . $this->User_ID) . "
-			ORDER BY " .
-				($order != '' ? replace_semicolon($order) : "c.bezeichnung") . "
-		";
-		// echo "SQL zur Abfrage der Collections: " . $sql;
-		$ret = $this->db->execSQL($sql, 4, 0, true);
-		$groups = array();
-		while ($rs = pg_fetch_assoc($ret[1])) {
-			$groups[$rs['id']]['status'] = value_of($rs, 'status');
-			$groups[$rs['id']]['gruppenname'] = $rs['gruppenname'];
-			$groups[$rs['id']]['obergruppe'] = $rs['obergruppe'];
-			$groups[$rs['id']]['id'] = $rs['id'];
-			$groups[$rs['id']]['selectable_for_shared_layers'] = ($rs['selectable_for_shared_layers'] == 't');
-			$groups[$rs['id']]['checkbox'] = ($rs['checkbox'] == 't');
-			if ($rs['obergruppe']) {
-				$groups[$rs['obergruppe']]['untergruppen'][] = $rs['id'];
-			}
-		}
-		$this->anzGroups = count($groups);
-		return $groups;
-	}
-
-	function read_CollectionGroups($all = false, $order = '', $where = 'true') {
+	function read_RolleCollectionGroups($all = false, $order = '', $where = 'true') {
 		global $language;
 		if ($language != 'german') {
 			$language = str_replace('-', '_', $language);
@@ -19741,21 +19832,24 @@ class db_mapObj{
 				'c_' || c.id::text AS obergruppe,
 				false AS selectable_for_shared_layers,
 				true AS checkbox" .
-				(!$all ? ", cgr.status" : "") . "
+				(!$all ? ", cg.status" : "") . "
 			FROM
 				kvwmap.collection_groups AS cg JOIN
 				kvwmap.collections AS c ON c.id = cg.collection_id JOIN
-				kvwmap.u_groups g ON g.id = cg.group_id" . ($all ? "" : " JOIN
-				kvwmap.collection_groups2rolle AS cgr ON cg.id = cgr.collection_group_id") . "
+				kvwmap.u_groups g ON g.id = cg.group_id
 			WHERE
 				" . $where . ($all ? "" : " AND
-				cgr.stelle_id = " . $this->Stelle_ID . " AND
-				cgr.user_id = " . $this->User_ID) . "
+				c.stelle_id = $1 AND
+				c.user_id = $2") . "
 			ORDER BY " .
 				($order != '' ? replace_semicolon($order) : 'cg."order"') . "
 		";
-		// echo "<br>SQL zur Abfrage der Collection Groups: " . $sql;
-		$ret = $this->db->execSQL($sql, 4, 0, true);
+		$params = array(
+			$this->Stelle_ID,
+			$this->User_ID
+		);
+		$ret = $this->db->execSQL($sql, 4, 0, true, $params);
+		// echo '<br>SQL zur Abfrage der Collection Groups: ' . $this->db->get_prepared_sql($sql, $params);
 		$groups = array();
 		while ($rs = pg_fetch_assoc($ret[1])) {
 			$groups[$rs['id']]['status'] = value_of($rs, 'status');
@@ -19770,6 +19864,195 @@ class db_mapObj{
 		}
 		$this->anzGroups = count($groups);
 		return $groups;
+	}
+
+	function read_RolleCollections($all = false, $order = '', $where = 'true') {
+		$gruppenname_column = "replace(c.bezeichnung, 'BPlan ', '')";
+		$sql ="
+			SELECT
+				'c_' || c.id::text AS id,
+				" . $gruppenname_column . " AS gruppenname,
+				c.group_id AS obergruppe,
+				false AS selectable_for_shared_layers,
+				true AS checkbox" .
+				(!$all ? ", c.status" : "") . "
+			FROM
+				kvwmap.collections c
+			WHERE
+				" . $where . ($all ? "" : " AND
+				c.stelle_id = $1 AND
+				c.user_id = $2") . "
+			ORDER BY " .
+				($order != '' ? replace_semicolon($order) : "c.bezeichnung") . "
+		";
+		// echo "SQL zur Abfrage der Collections: " . $sql;
+		$params = array(
+			$this->Stelle_ID,
+			$this->User_ID
+		);
+		$ret = $this->db->execSQL($sql, 4, 0, true, $params);
+		$groups = array();
+		while ($rs = pg_fetch_assoc($ret[1])) {
+			$groups[$rs['id']]['status'] = value_of($rs, 'status');
+			$groups[$rs['id']]['gruppenname'] = $rs['gruppenname'];
+			$groups[$rs['id']]['obergruppe'] = $rs['obergruppe'];
+			$groups[$rs['id']]['id'] = $rs['id'];
+			$groups[$rs['id']]['selectable_for_shared_layers'] = ($rs['selectable_for_shared_layers'] == 't');
+			$groups[$rs['id']]['checkbox'] = ($rs['checkbox'] == 't');
+			if ($rs['obergruppe']) {
+				$groups[$rs['obergruppe']]['untergruppen'][] = $rs['id'];
+			}
+		}
+		$this->anzGroups = count($groups);
+		return $groups;
+	}
+
+	function read_RollenCollectionLayer($i) {
+		global $language;
+
+		if ($language != 'german') {
+			$language = str_replace('-', '_', $language);
+			$name_column = "
+			CASE
+				WHEN l.name_" . $language . " != \"\" THEN l.name_" . $language . "
+				ELSE l.name
+			END AS name";
+			$group_column = '
+			CASE
+				WHEN gruppenname_' . $language . ' IS NOT NULL THEN gruppenname_' . $language . '
+				ELSE gruppenname
+			END AS gruppenname';
+		}
+		else {
+			$name_column = "l.name";
+			$group_column = 'gruppenname';
+		}
+
+		$sql = "
+			SELECT
+				'cl_' || cl.id::text AS layer_id,
+				" . $name_column . ",
+				'cg_' || cg.id::text AS id,
+				" . $group_column . ",
+				'cg_' || cg.id::text AS group_id,
+				'cg_' || cg.id::text AS gruppe,
+				'c_' || c.id::text AS obergruppe,
+				g.order,
+				l.oid,
+				coalesce(ul.transparency, 100) AS transparency,
+				cl.aktivstatus,
+				cl.querystatus,
+				cl.gle_view,
+				cl.showclasses,
+				'' rollenfilter,
+				ul.queryable,
+				l.drawingorder,
+				l.legendorder,
+				ul.minscale,
+				ul.maxscale,
+				ul.offsite,
+				ul.postlabelcache,
+				concat_ws(' AND ', CASE WHEN trim(ul.filter) = '' THEN NULL ELSE trim(ul.filter) END, c.filter) AS filter,
+				ul.template,
+				ul.header,
+				ul.footer,
+				ul.symbolscale,
+				ul.requires,
+				ul.privileg,
+				ul.export_privileg,
+				l.alias,
+				l.datentyp,
+				l.pfad,
+				l.Data,
+				l.tileindex,
+				l.tileitem,
+				l.labelangleitem,
+				coalesce(cl.labelitem, l.labelitem) as labelitem,
+				cl.labelitem as user_labelitem,
+				l.labelmaxscale,
+				l.labelminscale,
+				l.labelrequires,
+				l.connection_id, 
+				CASE
+					WHEN connectiontype = 6 THEN concat('host=', cn.host, ' port=', cn.port, ' dbname=', cn.dbname, ' user=', cn.user, ' password=', cn.password, ' application_name=kvwmap_user_', cl.user_id)
+					ELSE l.connection
+				END as connection,
+				l.printconnection,
+				l.connectiontype,
+				l.classitem, l.styleitem, l.classification,
+				l.cluster_maxdistance, l.tolerance, l.toleranceunits, l.sizeunits, l.processing, l.epsg_code, l.ows_srs, l.wms_name, l.wms_keywordlist, l.wms_server_version,
+				l.wms_format, l.wms_auth_username, l.wms_auth_password, l.wms_connectiontimeout, l.selectiontype, l.logconsume, l.metalink, l.terms_of_use_link,
+				l.status,
+				l.errorstatus,
+				l.trigger_function,
+				l.duplicate_from_layer_id,
+				l.duplicate_criterion,
+				l.shared_from,
+				l.kurzbeschreibung,
+				l.dataowner_name,
+				l.dataowner_email,
+				l.dataowner_tel,
+				l.uptodateness,
+				l.updatecycle
+			FROM
+				kvwmap.layer l JOIN
+				kvwmap.connections as cn ON l.connection_id = cn.id JOIN
+				kvwmap.u_groups g ON g.id = l.gruppe JOIN
+				kvwmap.collection_layer cl ON cl.layer_id = l.layer_id JOIN
+				kvwmap.used_layer ul ON ul.layer_id = l.layer_id AND ul.stelle_id = cl.stelle_id JOIN
+				kvwmap.collections c ON c.id = cl.collection_id JOIN
+				kvwmap.collection_groups cg ON c.id = cg.collection_id AND cg.group_id = g.id
+			WHERE
+				c.stelle_id = $1 AND
+				c.user_id = $2
+			ORDER BY
+				c.id,
+				l.drawingorder
+		";
+		// echo '<br>SQL zur Abfrage der CollectionLayer: ' . $sql;
+		$params = array(
+			$this->Stelle_ID,
+			$this->User_ID
+		);
+		$this->debug->write("<p>file:kvwmap class:db_mapObj->read_RollenCollectionLayer - Lesen der RollenCollectionLayer der Rolle:<br>", 4);
+		$ret = $this->db->execSQL($sql, 4, 0, false, $params);
+		// echo '<br>SQL zur Abfrage der RollenCollectionLayer: ' . $this->db->get_prepared_sql($sql, $params);
+		if ($ret['success'] === false) {
+			$this->GUI->add_message('error', 'Fehler beim Lesen der RollenCollectionLayer: ' . $ret['msg']);
+		}
+		$collection_layer = array();
+		$collection_layer['list'] = array();
+		while ($rs = pg_fetch_assoc($ret[1])) {
+			$rs['Name_or_alias'] = $rs[($rs['alias'] == '' OR !$useLayerAliases) ? 'name' : 'alias'];
+			$rs['id'] = $i;
+			$rs['alias_link'] = replace_params_rolle(
+				replace_params_link(
+					$rs['Name_or_alias'],
+					rolle::$layer_params,
+					$rs['layer_id']
+				)
+			);
+			foreach (array('name', 'alias', 'Name_or_alias', 'connection', 'classification', 'classitem', 'tileindex', 'pfad', 'data', 'wms_name') AS $key) {
+				$rs[$key] = replace_params_rolle(
+					$rs[$key],
+					['duplicate_criterion' => $rs['duplicate_criterion']]
+				);
+			}
+			$rs['Class'] = $this->read_Classes($rs['layer_id'], $this->disabled_classes, false, $rs['classification']);
+			if ($rs['maxscale'] > 0) {
+				$rs['maxscale'] = $rs['maxscale'] + 0.3;
+			}
+			if ($rs['minscale'] > 0) {
+				$rs['minscale'] = $rs['minscale'] - 0.3;
+			}
+			$rs['queryable'] = ($rs['queryable'] == 't');
+			$collection_layer['list'][$i] = $rs;
+			# Pointer auf requires-Array
+			$collection_layer['list'][$i]['required'] =& $requires_layer[$rs['layer_id']];
+			$collection_layer['layer_ids'][$rs['layer_id']] =& $collection_layer['list'][$i]; # damit man mit einer Layer-ID als Schlüssel auf dieses Array zugreifen kann
+			$i++;
+		}
+		return $collection_layer;
 	}
 
 	function read_RollenLayer($id = NULL, $typ = NULL, $autodelete = NULL) {
@@ -20073,7 +20356,9 @@ class db_mapObj{
 		$groups = $this->read_Groups($all, $order, $where);
 		$collections = $this->read_Collections($all, $order, $where);
 		$collectiongroups = $this->read_CollectionGroups($all, $order, $where);
-		$all_groups = LayerGroup::merge_groups($groups, $collections, $collectiongroups);
+		$rollecollections = $this->read_RolleCollections($all, $order, $where);
+		$rollecollectionsgroups = $this->read_RolleCollectionGroups($all, $order, $where);
+		$all_groups = LayerGroup::merge_groups($groups, $collections, $collectiongroups, $rollecollections, $rollecollectionsgroups);
 		$this->anzGroups = count($all_groups);
 		return $all_groups;
 	}

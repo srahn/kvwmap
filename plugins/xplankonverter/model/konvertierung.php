@@ -937,6 +937,41 @@ class Konvertierung extends PgObject {
 		}
 	}
 
+	function create_rolle_collection($xplan_layers) {
+		// echo "\ncreate_layer_collection " . $this->plan->get('anzeigename') . " from " . count($xplan_layers) . " xplan_layers für Plan " . $this->plan->get('gml_id') . " Nutzer in Stelle " . $this->get('stelle_id');
+		$result = $this->plan->get_layers_with_content($xplan_layers, $this->get($this->identifier));
+		if (! $result['success']) {
+			return $result;
+		}
+		$layers_with_content = $result['layers_with_content'];
+		if (count($layers_with_content) > 0) {
+			$result = $this->gui->create_collection(
+				$this->plan->get('anzeigename'),
+				18,
+				"plan_gml_id = '" . $this->plan->get('gml_id') . "'::uuid",
+				$layers_with_content,
+				$this->get('stelle_id'),
+				implode(',', $this->plan->extent),
+				$this->gui->user->id
+			);
+			if (!$result['success']) {
+				return $result;
+			}
+			// $this->update_attr(array("layer_collection_id = " . $result['collection']->get_id()));
+			return array(
+				'success' => true,
+				'collection_id' => $result['collection']->get_id(),
+				'msg' => 'Collection id: ' . $result['collection']->get_id() . ' mit ' . count($layers_with_content) . ' Collection Layer angelegt und Nutzer ' . $this->gui->user->id . ' in Stelle ' . $this->get('stelle_id') . ' zugeordnet'
+			);
+		}
+		else {
+			return array(
+				'success' => false,
+				'msg' => 'Plan ' . $this->plan->get_anzeige_name() . ' hat keine Layer mit Content.'
+			);
+		}
+	}
+
 	function create_layer_collection($xplan_layers) {
 		// echo "\ncreate_layer_collection " . $this->plan->get('anzeigename') . " from " . count($xplan_layers) . " xplan_layers für Plan " . $this->plan->get('gml_id') . " Nutzer in Stelle " . $this->get('stelle_id');
 		$result = $this->plan->get_layers_with_content($xplan_layers, $this->get($this->identifier));
@@ -3228,7 +3263,8 @@ class Konvertierung extends PgObject {
 
 		# ToDo pk: Hier vielleicht noch einen anderen sprechenderen Namen finden, ggf. der Planname aus der GML-Datei
 		// $url =	'https://www.xplanungsplattform.de/xplan-api-validator/xvalidator/api/v1/validate' . '?' .
-		$url =	'https://xleitstelle.xplan.diplanung.de/xplan-validator-api/xvalidator/api/v1/validate' . '?' .
+		// $url =	'https://xleitstelle.xplan.diplanung.de/xplan-validator-api/xvalidator/api/v2/validate' . '?' .
+		$url =	'https://xleitstelle.xplan.diplanung.de/xplan-validator-api/api/v2/validate' . '?' .
 						'name=' . $pathinfo['basename'] . '&' .
 						'skipSemantisch=false' . '&' .
 						'skipGeometrisch=' . ($this->gui->formvars['skip_geometrisch'] === 'true' ? 'true' : 'false') . '&' .
@@ -3264,15 +3300,15 @@ class Konvertierung extends PgObject {
 		// }
 
 		$msg = array();
-		$result = $output[0];
-		$report = json_decode($result, false);
+		$result_text = $output[0];
+		$result = json_decode($result_text, false);
 		$json_last_error = json_last_error();
 
 		if ($json_last_error !== JSON_ERROR_NONE) {
-			if (strpos($result, 'Http/1.1 Service Unavailable') !== false) {
+			if (strpos($result_text, 'Http/1.1 Service Unavailable') !== false) {
 				$msg[0] = 'Fehler bei der Abfrage am XPlanValidator!<br>Http/1.1 Service Unavailable<br>Der Validator ist zur Zeit nicht erreichbar. Prüfen Sie die Verfügbarkeit unter <a href="https://www.xplanungsplattform.de/xplan-validator/">https://www.xplanungsplattform.de/xplan-validator/</a> und versuchen Sie es wieder wenn der Validator wieder läuft.';
 			}
-			else if (strpos($result, 'HTTP Status 406 – Not Acceptable') !== false) {
+			else if (strpos($result_text, 'HTTP Status 406 – Not Acceptable') !== false) {
 				$msg[0] = 'Fehler bei der Abfrage am XPlanValidator!<br>HTTP Status 406 – Not Acceptable<br>Überprüfen Sie Ihre XPlanGML-Datei auf Wohlgeformtheit und Validität.';
 			}
 			else {
@@ -3281,6 +3317,21 @@ class Konvertierung extends PgObject {
 			return array(
 				'success' => false,
 				'msg' => $msg[0]
+			);
+		}
+
+		$report_text = file_get_contents($result->statusLink->href);
+		if ($report_text === false) {
+			return array(
+				'success' => false,
+				'msg' => 'Das Validierungsergebnis konnte mit der URL: ' . $result->statusLink->href . ' vom Anfrageergebnis: ' .  $result_text . ' nicht abgerufen werden.'
+			);
+		}
+		$report = json_decode($report_text, false);
+		if (json_last_error() !== JSON_ERROR_NONE) {
+			return array(
+				'success' => false,
+				'msg' => 'Das Validierungsergebnis konnte nicht korrekt gelesen werden. JSON error: ' . json_last_error_msg()
 			);
 		}
 
@@ -3297,8 +3348,8 @@ class Konvertierung extends PgObject {
 		if (count($msg) > 0) {
 			# Write report to file in tmp dir
 			$report_file = $pathinfo['filename'] . '_validation_report.json';
-			file_put_contents(IMAGEPATH . $report_file, $result);
-			$msg[] = '<a href="' . IMAGEURL . $report_file . '" target="_blank">vollständiger Validierungsbericht</a>';
+			file_put_contents(IMAGEPATH . $report_file, $report_text);
+			$msg[] = '<a href="' . $result->statusLink->href . '" target="_blank">vollständiger Validierungsbericht</a>';
 			$msg[] = 'Sie können Ihr XPlanGML-Dokument <a href="https://www.xplanungsplattform.de/xplan-validator/" target="_blank" title="Link zum XPlanValidator der XPlanung Leitstelle">hier</a> prüfen.';
 			$msg[] = 'Dort finden Sie auch die <a href="https://www.xplanungsplattform.de/xplan-validator/XPlanValidatorWeb-Benutzerhandbuch/index-xPlanValidator.html" target="_blank" title="Benutzerhandbuch für den XPlanValidator">Anleitung zur Validierung</a>.';
 			return array(
@@ -3309,7 +3360,7 @@ class Konvertierung extends PgObject {
 
 		return array(
 			'success' => true,
-			'msg' => 'Validierung der Datei ' . $pathinfo['basename'] . ' erfolgreich.',
+			'msg' => 'Validierung der Datei ' . $pathinfo['basename'] . ' erfolgreich. Ergebnis: ' . $result_text,
 			'report' => $report
 		);
 	}

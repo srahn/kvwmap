@@ -2,11 +2,11 @@
 // Anwendungsfälle
 // xplankonverter_batch_import
 // xplankonverter_check_class_completenesses
-// xplankonverter_create_collection
 // xplankonverter_create_geoweb_service
 // xplankonverter_create_metadata
 // xplankonverter_create_plaene
 // xplankonverter_create_plaene_from_gmlas
+// xplankonverter_create_rollecollection
 // xplankonverter_delete_collection
 // xplankonverter_download_alte_zusammenzeichnung
 // xplankonverter_download_edited_shapes
@@ -105,48 +105,48 @@ if (stripos($GUI->go, 'xplankonverter_') === 0) {
 	$GUI->sanitize([
 		'konvertierung_id' => 'int'
 	]);
-	if (in_array($go, array(
-		'xplankonverter_create_collection',
-		'xplankonverter_delete_collection'
-	))) {
-		// Die konvertierung_id wird individuell im Anwendungsfall behandelt.
+	// if (in_array($go, array(
+	// 	'xplankonverter_create_collection',
+	// 	'xplankonverter_delete_collection'
+	// ))) {
+	// 	// Die konvertierung_id wird individuell im Anwendungsfall behandelt.
+	// }
+	// else {
+	$GUI->formvars['konvertierung_id'] = trim($GUI->formvars['konvertierung_id']);
+	$xplankonverter_file_path = XPLANKONVERTER_FILE_PATH . ($GUI->formvars['konvertierung_id'] != '' ? $GUI->formvars['konvertierung_id'] . '/' : '');
+	$konvertierung = Konvertierung::find_by_id($GUI, 'id', $GUI->formvars['konvertierung_id']);
+	if ($konvertierung->data == NULL) {
+		$GUI->konvertierung = new Konvertierung($GUI, $GUI->formvars['planart']);
 	}
 	else {
-		$GUI->formvars['konvertierung_id'] = trim($GUI->formvars['konvertierung_id']);
-		$xplankonverter_file_path = XPLANKONVERTER_FILE_PATH . ($GUI->formvars['konvertierung_id'] != '' ? $GUI->formvars['konvertierung_id'] . '/' : '');
-		$konvertierung = Konvertierung::find_by_id($GUI, 'id', $GUI->formvars['konvertierung_id']);
-		if ($konvertierung->data == NULL) {
-			$GUI->konvertierung = new Konvertierung($GUI, $GUI->formvars['planart']);
-		}
-		else {
-			$GUI->debug->write('Konvertierung mit id ' . $konvertierung->get_id() . ' gefunden');
-			if ($konvertierung->get('stelle_id') != Rolle::$stelle_ID) {
-				$GUI->add_message('warning', 'Die Konvertierung mit der id ' . $GUI->formvars['konvertierung_id'] . ' gehört nicht zu dieser Stelle!');
-				// some functions can also be run from administration, e.g. updating multiple services or metadata
-				if (
-					stripos($GUI->go, 'xplankonverter_create_geoweb_service') !== 0 && 
-					stripos($GUI->go, 'xplankonverter_create_metadata')  !== 0
-				) {
-					$GUI->debug->write('go: ' . $GUI->go);
-					$GUI->formvars['konvertierung_id'] = '';
-				}
+		$GUI->debug->write('Konvertierung mit id ' . $konvertierung->get_id() . ' gefunden');
+		if ($konvertierung->get('stelle_id') != Rolle::$stelle_ID) {
+			$GUI->add_message('warning', 'Die Konvertierung mit der id ' . $GUI->formvars['konvertierung_id'] . ' gehört nicht zu dieser Stelle!');
+			// some functions can also be run from administration, e.g. updating multiple services or metadata
+			if (
+				stripos($GUI->go, 'xplankonverter_create_geoweb_service') !== 0 && 
+				stripos($GUI->go, 'xplankonverter_create_metadata')  !== 0
+			) {
+				$GUI->debug->write('go: ' . $GUI->go);
+				$GUI->formvars['konvertierung_id'] = '';
 			}
-			if (!file_exists($xplankonverter_file_path)) {
-				mkdir($xplankonverter_file_path, 0777);
-				$GUI->add_message('warning', 'Der Dateipfad ' . $xplankonverter_file_path . ' für die Konvertierung ' . $GUI->formvars['konvertierung_id'] . ' fehlte und musste neu angelegt werden.');
-				// return false;
-			}
-			$GUI->konvertierung = $konvertierung;
 		}
-		$xplankonverter_logfile = $xplankonverter_file_path . 'xplankonverter.log';
-		$GUI->xlog = new LogFile(
-			$xplankonverter_logfile,
-			'text',
-			'xplankonverter',
-			'',
-			true
-		);
+		if (!file_exists($xplankonverter_file_path)) {
+			mkdir($xplankonverter_file_path, 0777);
+			$GUI->add_message('warning', 'Der Dateipfad ' . $xplankonverter_file_path . ' für die Konvertierung ' . $GUI->formvars['konvertierung_id'] . ' fehlte und musste neu angelegt werden.');
+			// return false;
+		}
+		$GUI->konvertierung = $konvertierung;
 	}
+	$xplankonverter_logfile = $xplankonverter_file_path . 'xplankonverter.log';
+	$GUI->xlog = new LogFile(
+		$xplankonverter_logfile,
+		'text',
+		'xplankonverter',
+		'',
+		true
+	);
+	// }
 
 	/**
 	* extract zip files if necessary, check completeness and copy files to upload folder
@@ -430,7 +430,7 @@ function go_switch_xplankonverter($go) {
 			$GUI->formvars['suppress_ticket_and_notification'] = 'true';
 			$GUI->formvars['digital_mv'] = 'true';
 			$GUI->formvars['skip_xplanvalidator'] = 'true';
-			$GUI->formvars['skip_geometrisch'] = 'true';
+			$GUI->formvars['skip_geometrisch'] = 'false';
 			$GUI->sanitize(['limit' => 'int']);
 
 			// Abfragen der auszuführenden Jobs zum importierenden der Pläne
@@ -631,31 +631,81 @@ function go_switch_xplankonverter($go) {
 			$GUI->output();
 		} break;
 
-		case 'xplankonverter_create_collection' : {
-			$GUI->main = '../../plugins/xplankonverter/view/plan_layer_collection.php';
+		// case 'xplankonverter_create_collection' : {
+		// 	$GUI->main = '../../plugins/xplankonverter/view/plan_layer_collection.php';
 
-			$result = $GUI->xplankonverter_create_collection();
+		// 	$result = $GUI->xplankonverter_create_collection();
+		// 	if (!$result['success']) {
+		// 		$GUI->Fehlermeldung = 'Fehler beim Anlegen der Layer Collection!<br>' . $result['msg'];
+	  //   }
+
+		// 	$GUI->result = $result;
+		// 	$GUI->output();
+		// } break;
+
+		// case 'xplankonverter_delete_collection' : {
+		// 	$GUI->main = '../../plugins/xplankonverter/view/plan_layer_collection.php';
+
+		// 	$result = $GUI->xplankonverter_delete_collection();
+		// 	if (!$result['success']) {
+		// 		$GUI->Fehlermeldung = 'Fehler beim Löschen der Layer Collection!<br>' . $result['msg'];
+	  //   }
+
+		// 	$GUI->result = $result;
+		// 	$GUI->formvars['selected_layer_id'] = XPLANKONVERTER_KONVERTIERUNGEN_LAYER_ID;
+		// 	$GUI->formvars['value_konvertierung_id'] = $result['konvertierung_id'];
+		// 	$GUI->formvars['operator_konvertierung_id'] = '=';
+		// 	$GUI->GenerischeSuche_Suchen();
+		// } break;
+
+		case 'xplankonverter_create_rollecollection' : {
+			global $admin_stellen;
+
+			$konvertierung_id = $GUI->formvars['konvertierung_id'];
+			if ($konvertierung_id == '') {
+				return array(
+					'success' => false,
+					'mgs' => 'Es wurde keine Konvertierung_id angegeben!'
+				);
+			}
+			$GUI->konvertierung = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id);
+			if ($GUI->konvertierung->data === false) {
+				return array(
+					'success' => false,
+					'mgs' => "Die Konvertierung mit der ID={$konvertierung_id} wurde nicht gefunden."
+				);
+			}
+
+			if ($GUI->konvertierung->plan === false) {
+				return array(
+					'success' => false,
+					'mgs' => "Zur Konvertierung mit der ID={$konvertierung_id} wurde keinen Plan der Planart {$GUI->konvertierung->get('planart')} gefunden!"
+				);
+			}
+
+			if (!in_array($GUI->Stelle->id, $admin_stellen) AND !isInStelleAllowed($GUI->Stelle, $GUI->konvertierung->get('stelle_id'))) {
+				return array(
+					'success' => false,
+					'mgs' => "Der Zugriff auf den Anwendungsfall ist nicht erlaubt.<br>
+					Die Konvertierung mit der ID={$GUI->konvertierung->get('id')} gehört zur Stelle ID= {$GUI->konvertierung->get('stelle_id')}<br>
+					Sie befinden sich aber in Stelle ID= {$GUI->Stelle->id}<br>
+					Melden Sie sich mit einem anderen Benutzer an."
+				);
+			}
+
+			$GUI->xplan_layers = $GUI->xplankonverter_get_xplan_layers($GUI->formvars['planart']);
+			$result = $GUI->konvertierung->create_rolle_collection($GUI->xplan_layers);
 			if (!$result['success']) {
-				$GUI->Fehlermeldung = 'Fehler beim Anlegen der Layer Collection!<br>' . $result['msg'];
-	    }
-
-			$GUI->result = $result;
+				$GUI->add_message('error', $msg . ' ' . $result['msg']);
+			}
+			else {
+				$GUI->add_message('notice', 'Layer Collection erfolgreich angelegt.');
+			}
+			$GUI->formvars['zoom_collection_id'] = $result['collection_id'];
+			$GUI->neuLaden();
+			$GUI->drawMap();
+			$GUI->saveMap('');
 			$GUI->output();
-		} break;
-
-		case 'xplankonverter_delete_collection' : {
-			$GUI->main = '../../plugins/xplankonverter/view/plan_layer_collection.php';
-
-			$result = $GUI->xplankonverter_delete_collection();
-			if (!$result['success']) {
-				$GUI->Fehlermeldung = 'Fehler beim Löschen der Layer Collection!<br>' . $result['msg'];
-	    }
-
-			$GUI->result = $result;
-			$GUI->formvars['selected_layer_id'] = XPLANKONVERTER_KONVERTIERUNGEN_LAYER_ID;
-			$GUI->formvars['value_konvertierung_id'] = $result['konvertierung_id'];
-			$GUI->formvars['operator_konvertierung_id'] = '=';
-			$GUI->GenerischeSuche_Suchen();
 		} break;
 
 		/**
@@ -2539,12 +2589,50 @@ function go_switch_xplankonverter($go) {
 		} break;
 
 		case 'xplankonverter_test' : {
-			$GUI->xplan_layers = $GUI->xplankonverter_get_xplan_layers('BP-Plan');
-			$result = $GUI->konvertierung->create_layer_collection($GUI->xplan_layers);
-			if (!$result['success']) {
-				send_error('Fehler bei der Konvertierung des angelegten Plans. ' . $result['msg'], 'Konvertierung abgebrochen');
-				exit;
+			global $admin_stellen;
+
+			$konvertierung_id = $GUI->formvars['konvertierung_id'];
+			if ($konvertierung_id == '') {
+				return array(
+					'success' => false,
+					'mgs' => 'Es wurde keine Konvertierung_id angegeben!'
+				);
 			}
+			$GUI->konvertierung = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id);
+			if ($GUI->konvertierung->data === false) {
+				return array(
+					'success' => false,
+					'mgs' => "Die Konvertierung mit der ID={$konvertierung_id} wurde nicht gefunden."
+				);
+			}
+
+			if ($GUI->konvertierung->plan === false) {
+				return array(
+					'success' => false,
+					'mgs' => "Zur Konvertierung mit der ID={$konvertierung_id} wurde keinen Plan der Planart {$GUI->konvertierung->get('planart')} gefunden!"
+				);
+			}
+
+			if (!in_array($GUI->Stelle->id, $admin_stellen) AND !isInStelleAllowed($GUI->Stelle, $GUI->konvertierung->get('stelle_id'))) {
+				return array(
+					'success' => false,
+					'mgs' => "Der Zugriff auf den Anwendungsfall ist nicht erlaubt.<br>
+					Die Konvertierung mit der ID={$GUI->konvertierung->get('id')} gehört zur Stelle ID= {$GUI->konvertierung->get('stelle_id')}<br>
+					Sie befinden sich aber in Stelle ID= {$GUI->Stelle->id}<br>
+					Melden Sie sich mit einem anderen Benutzer an."
+				);
+			}
+
+			$GUI->xplan_layers = $GUI->xplankonverter_get_xplan_layers($GUI->formvars['planart']);
+			$result = $GUI->konvertierung->create_rolle_collection($GUI->xplan_layers);
+			if (!$result['success']) {
+				$GUI->add_message('error', $msg . ' ' . $result['msg']);
+			}
+			else {
+				$GUI->add_message('notice', 'Layer Collection erfolgreich angelegt.');
+			}
+			$GUI->result = $result;
+			$GUI->output();
 		} break;
 
 		case 'xplankonverter_create_plaene' : {

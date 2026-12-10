@@ -440,11 +440,12 @@
 			$msg .= $result_zusammenzeichnung['msg'];
 		}
 		else {
-			$result = $konvertierung->save_validation_report('Zusammenzeichnung', $result_zusammenzeichnung['report']);
+			$result = $konvertierung->save_validation_report('Zusammenzeichnung', $result_zusammenzeichnung['report']->plans[0]);
 			# Der Validierungsreport der Geltungsbereiche wird nicht gespeichert, weil es nur einen Report pro Konvertierung geben kann und für die Geltungsbereiche
 			# auch nichts weiter interessantes drin stehen dürfte, weil ja keine Fachdaten drin sind.
 			#$result = $konvertierung->save_validation_report('Geltungsbereiche', $result_geltungsbereiche['report']);
 			if (!$result['success']) {
+				$result['msg'] = $result['msg'] . ' Ergebnis der Validierung: ' . print_r($result_zusammenzeichnung, true);
 				return $result;
 			}
 			$msg .= $result['msg'];
@@ -1130,21 +1131,23 @@
 			}
 
 			$GUI->xplan_layers = $GUI->xplankonverter_get_xplan_layers($GUI->formvars['planart']);
-			$result = $GUI->konvertierung->create_layer_collection($GUI->xplan_layers);
-			if (!$result['success']) {
-				if ($output) {
-					# Validierungsergebnisse anzeigen.
-					$GUI->main = '../../plugins/xplankonverter/view/validierungsergebnisse.php';
-					$GUI->Fehlermeldung = $result['msg'];
-					$GUI->data = array(
-						'success' => false,
-						'msg' => $GUI->Fehlermeldung
-					);
-					$GUI->output();
-					return false;
-				}
-				return $result;
-			}
+			// Für Pläne werden beim Upload keine Layer Collection mehr angelegt.
+			// Wer eine in der Karte sehen will müss sie als Rollen Collection z.B. über die Planliste oder über die Lupe in der Sachdatenanzeige anlegen.
+			// $result = $GUI->konvertierung->create_layer_collection($GUI->xplan_layers);
+			// if (!$result['success']) {
+			// 	if ($output) {
+			// 		# Validierungsergebnisse anzeigen.
+			// 		$GUI->main = '../../plugins/xplankonverter/view/validierungsergebnisse.php';
+			// 		$GUI->Fehlermeldung = $result['msg'];
+			// 		$GUI->data = array(
+			// 			'success' => false,
+			// 			'msg' => $GUI->Fehlermeldung
+			// 		);
+			// 		$GUI->output();
+			// 		return false;
+			// 	}
+			// 	return $result;
+			// }
 		}
 		catch (Exception $e) {
 			if ($output) {
@@ -1193,87 +1196,87 @@
 		return true;
 	};
 
-	$GUI->xplankonverter_create_collection = function() use ($GUI) {
-		global $admin_stellen;
+	// $GUI->xplankonverter_create_collection = function() use ($GUI) {
+	// 	global $admin_stellen;
 
-		$konvertierung_id = $GUI->formvars['konvertierung_id'];
-		if ($konvertierung_id == '') {
-			return array(
-				'success' => false,
-				'mgs' => 'Es wurde keine Konvertierung_id angegeben!'
-			);
-		}
-		$GUI->konvertierung = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id);
-		if ($GUI->konvertierung->data === false) {
-			return array(
-				'success' => false,
-				'mgs' => "Die Konvertierung mit der ID={$konvertierung_id} wurde nicht gefunden."
-			);
-		}
+	// 	$konvertierung_id = $GUI->formvars['konvertierung_id'];
+	// 	if ($konvertierung_id == '') {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => 'Es wurde keine Konvertierung_id angegeben!'
+	// 		);
+	// 	}
+	// 	$GUI->konvertierung = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id);
+	// 	if ($GUI->konvertierung->data === false) {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => "Die Konvertierung mit der ID={$konvertierung_id} wurde nicht gefunden."
+	// 		);
+	// 	}
 
-		if ($GUI->konvertierung->plan === false) {
-			return array(
-				'success' => false,
-				'mgs' => "Zur Konvertierung mit der ID={$konvertierung_id} wurde keinen Plan der Planart {$GUI->konvertierung->get('planart')} gefunden!"
-			);
-		}
+	// 	if ($GUI->konvertierung->plan === false) {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => "Zur Konvertierung mit der ID={$konvertierung_id} wurde keinen Plan der Planart {$GUI->konvertierung->get('planart')} gefunden!"
+	// 		);
+	// 	}
 
-		if (!in_array($GUI->Stelle->id, $admin_stellen) AND !isInStelleAllowed($GUI->Stelle, $GUI->konvertierung->get('stelle_id'))) {
-			return array(
-				'success' => false,
-				'mgs' => "Der Zugriff auf den Anwendungsfall ist nicht erlaubt.<br>
-				Die Konvertierung mit der ID={$GUI->konvertierung->get('id')} gehört zur Stelle ID= {$GUI->konvertierung->get('stelle_id')}<br>
-				Sie befinden sich aber in Stelle ID= {$GUI->Stelle->id}<br>
-				Melden Sie sich mit einem anderen Benutzer an."
-			);
-		}
+	// 	if (!in_array($GUI->Stelle->id, $admin_stellen) AND !isInStelleAllowed($GUI->Stelle, $GUI->konvertierung->get('stelle_id'))) {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => "Der Zugriff auf den Anwendungsfall ist nicht erlaubt.<br>
+	// 			Die Konvertierung mit der ID={$GUI->konvertierung->get('id')} gehört zur Stelle ID= {$GUI->konvertierung->get('stelle_id')}<br>
+	// 			Sie befinden sich aber in Stelle ID= {$GUI->Stelle->id}<br>
+	// 			Melden Sie sich mit einem anderen Benutzer an."
+	// 		);
+	// 	}
 
-		$GUI->xplan_layers = $GUI->xplankonverter_get_xplan_layers($GUI->formvars['planart']);
-		$result = $GUI->konvertierung->create_layer_collection($GUI->xplan_layers);
-		return $result;
-	};
+	// 	$GUI->xplan_layers = $GUI->xplankonverter_get_xplan_layers($GUI->formvars['planart']);
+	// 	$result = $GUI->konvertierung->create_layer_collection($GUI->xplan_layers);
+	// 	return $result;
+	// };
 
-	$GUI->xplankonverter_delete_collection = function() use ($GUI) {
-		global $admin_stellen;
-		$GUI->sanitize([
-			'konvertierung_id' => 'int'
-		]);
-		$konvertierung_id = $GUI->formvars['konvertierung_id'];
-		if ($konvertierung_id == '') {
-			return array(
-				'success' => false,
-				'mgs' => 'Es wurde keine Konvertierung_id angegeben!'
-			);
-		}
-		$GUI->konvertierung = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id);
-		if ($GUI->konvertierung->data === false) {
-			return array(
-				'success' => false,
-				'mgs' => "Die Konvertierung mit der ID={$konvertierung_id} wurde nicht gefunden."
-			);
-		}
+	// $GUI->xplankonverter_delete_collection = function() use ($GUI) {
+	// 	global $admin_stellen;
+	// 	$GUI->sanitize([
+	// 		'konvertierung_id' => 'int'
+	// 	]);
+	// 	$konvertierung_id = $GUI->formvars['konvertierung_id'];
+	// 	if ($konvertierung_id == '') {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => 'Es wurde keine Konvertierung_id angegeben!'
+	// 		);
+	// 	}
+	// 	$GUI->konvertierung = Konvertierung::find_by_id($GUI, 'id', $konvertierung_id);
+	// 	if ($GUI->konvertierung->data === false) {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => "Die Konvertierung mit der ID={$konvertierung_id} wurde nicht gefunden."
+	// 		);
+	// 	}
 
-		if ($GUI->konvertierung->plan === false) {
-			return array(
-				'success' => false,
-				'mgs' => "Zur Konvertierung mit der ID={$konvertierung_id} wurde keinen Plan der Planart {$GUI->konvertierung->get('planart')} gefunden!"
-			);
-		}
+	// 	if ($GUI->konvertierung->plan === false) {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => "Zur Konvertierung mit der ID={$konvertierung_id} wurde keinen Plan der Planart {$GUI->konvertierung->get('planart')} gefunden!"
+	// 		);
+	// 	}
 
-		if (!in_array($GUI->Stelle->id, $admin_stellen) AND !isInStelleAllowed($GUI->Stelle, $GUI->konvertierung->get('stelle_id'))) {
-			return array(
-				'success' => false,
-				'mgs' => "Der Zugriff auf den Anwendungsfall ist nicht erlaubt.<br>
-				Die Konvertierung mit der ID={$GUI->konvertierung->get('id')} gehört zur Stelle ID= {$GUI->konvertierung->get('stelle_id')}<br>
-				Sie befinden sich aber in Stelle ID= {$GUI->Stelle->id}<br>
-				Melden Sie sich mit einem anderen Benutzer an."
-			);
-		}
+	// 	if (!in_array($GUI->Stelle->id, $admin_stellen) AND !isInStelleAllowed($GUI->Stelle, $GUI->konvertierung->get('stelle_id'))) {
+	// 		return array(
+	// 			'success' => false,
+	// 			'mgs' => "Der Zugriff auf den Anwendungsfall ist nicht erlaubt.<br>
+	// 			Die Konvertierung mit der ID={$GUI->konvertierung->get('id')} gehört zur Stelle ID= {$GUI->konvertierung->get('stelle_id')}<br>
+	// 			Sie befinden sich aber in Stelle ID= {$GUI->Stelle->id}<br>
+	// 			Melden Sie sich mit einem anderen Benutzer an."
+	// 		);
+	// 	}
 
-		$result = $GUI->konvertierung->delete_layer_collection();
-		$result['konvertierung_id'] = $konvertierung_id;
-		return $result;
-	};
+	// 	$result = $GUI->konvertierung->delete_layer_collection();
+	// 	$result['konvertierung_id'] = $konvertierung_id;
+	// 	return $result;
+	// };
 
 	$GUI->xplankonverter_remove_failed_konvertierungen = function() use ($GUI) {
 		$konvertierungen = Konvertierung::find_konvertierungen($GUI, $GUI->formvars['planart'], $GUI->plan_class, $GUI->plan_attribut_aktualitaet);

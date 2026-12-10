@@ -609,6 +609,11 @@
 				class="btn btn-link btn-xs xpk-func-btn"
 				href="index.php?go=xplankonverter_konvertierung_anzeigen&planart=BP-Plan&konvertierung_id=${row.konvertierung_id}&csrf_token=<? echo $_SESSION['csrf_token']; ?>"
 			><i class="fa fa-lg fa-refresh"></i></a>`;
+		output += `<a
+				title="Plan zur Karte hinzufügen"
+				class="btn btn-link btn-xs xpk-func-btn"
+				href="index.php?go=xplankonverter_create_rollecollection&planart=BP-Plan&konvertierung_id=${row.konvertierung_id}&csrf_token=<? echo $_SESSION['csrf_token']; ?>"
+			><i class="fa fa-lg fa-map"></i></a>`;
 		output += '</span>';
 		return output;
 	}

@@ -51,16 +51,19 @@ class Collection extends PgObject {
 		);
 	}
 
-	public static function generate($gui, $bezeichnung, $group_id, $filter, $extent) {
+	public static function generate($gui, $bezeichnung, $group_id, $filter, $extent, $stelle_id = null, $user_id = null) {
 		$collection = new Collection($gui);
-		$result = $collection->create(
-			array(
-				'bezeichnung' => $bezeichnung,
-				'group_id' => $group_id,
-				'filter' => $filter,
-				'extent' => $extent
-			)
+		$data = array(
+			'bezeichnung' => $bezeichnung,
+			'group_id' => $group_id,
+			'filter' => $filter,
+			'extent' => $extent
 		);
+		if ($stelle_id AND $user_id) {
+			$data['stelle_id'] = $stelle_id;
+			$data['user_id'] = $user_id;
+		}
+		$result = $collection->create($data);
 		if (!$result['success']) {
 			return $result;
 		}

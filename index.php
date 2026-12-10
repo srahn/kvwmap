@@ -2411,6 +2411,13 @@ function go_switch($go, $exit = false) {
 				$GUI->deleteRollenlayer();
 			} break;
 
+			case 'delete_rolle_collection' : {
+				$GUI->sanitize([
+					'selected_collection_id' => 'int'
+				]);
+				$GUI->delete_rolle_collection($GUI->formvars['selected_collection_id']);
+			} break;
+
 			case 'share_rollenlayer': {
 				$GUI->checkCaseAllowed('share_rollenlayer');
 				$GUI->sanitize(['selected_rollenlayer_id' => 'int']);
