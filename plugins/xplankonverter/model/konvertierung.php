@@ -4084,7 +4084,7 @@ Das angegebene Datum der kontinuierlichen Aktualisierung bezieht sich auf die le
 			if ($upload->get('konvertierung_id_origin') == '') {
 				switch ($status) {
 					case 'Plan hochgeladen' : {
-						$result = $this->bestimme_ersetzt_konvertierung('dateiname_digital_mv');
+						$result = $this->bestimme_ersetzt_konvertierung('dateiname_digital_mv', $this->gui->upload_file);
 					} break;
 					case 'Plan importiert' : {
 						$result = $this->bestimme_ersetzt_konvertierung('gmlas_internalid');
@@ -4111,6 +4111,9 @@ Das angegebene Datum der kontinuierlichen Aktualisierung bezieht sich auf die le
 						return $result;
 					}
 				}
+			}
+			else {
+				$this->update_attr(array("ersetzt_konvertierung_id = " . $upload->get('konvertierung_id_origin')), true);
 			}
 		}
 
