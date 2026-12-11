@@ -905,10 +905,11 @@
 				$datapart .= '<input class="' . $field_class . '" id="' . $layer_id . '_' . $name . '_' . $k . '" onchange="' . $onchange . '" type="hidden" name="' . $fieldname . '" value="' . htmlspecialchars($value) . '">';
 				if ($show_link) {
 					if ($explosion[2] == 'embedded') {
-						$datapart .= '<a class="dynamicLink" href="javascript:void(0);" onclick="if(document.getElementById(\'dynamicLink'.$layer_id.'_'.$k.'_'.$j.'\').innerHTML != \'\'){clearsubform(\'dynamicLink'.$layer_id.'_'.$k.'_'.$j.'\');} else {ahah(\''.urlencode2($href).'&embedded=true\', \'\', new Array(document.getElementById(\'dynamicLink'.$layer_id.'_'.$k.'_'.$j.'\')), new Array(\'sethtml\'))}">';
+						$div_id = 'dynamicLink' . $layer_id . '_' . $k . '_' . $j . '_' . $e;
+						$datapart .= '<a class="dynamicLink" href="javascript:void(0);" onclick="if(document.getElementById(\'' . $div_id . '\').innerHTML != \'\'){clearsubform(\'' . $div_id . '\');} else {ahah(\''.urlencode2($href).'&embedded=true\', \'\', new Array(document.getElementById(\'' . $div_id . '\')), new Array(\'sethtml\'))}">';
 						$datapart .= $alias;
 						$datapart .= '</a><br>';
-						$datapart .= '<div style="display:inline" id="dynamicLink'.$layer_id.'_'.$k.'_'.$j.'"></div>';
+						$datapart .= '<div style="display:inline" id="' . $div_id . '"></div>';
 					}
 					else {
 						switch ($explosion[2]) { 
