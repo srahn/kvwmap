@@ -45,7 +45,7 @@ use PhpOffice\PhpSpreadsheetTests\Calculation\Functions\Logical\AndTest;
 	$select_width = 'width: 235px';
 
 	$doit = false;
-	$num_subfeature = $this->formvars['max_subfeature'] ?? 10;
+	$num_subfeature = $this->formvars['max_subfeature'] ?? 10000;
 	$anz_obj = count_or_0($layer['shape']);
 	$anz_obj_show = $anz_obj > $num_subfeature ? $num_subfeature : $anz_obj;
 
