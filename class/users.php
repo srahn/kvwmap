@@ -1378,7 +1378,7 @@ class user {
 		$postfix = '';
 		do {
 			$login_name = strtolower(substr($vorname, 0, 1)) . strtolower($nachname) . $postfix;
-			$ret = $this->user_fields_exist(['login_name' => $login_name]);
+			$ret = $this->user_fields_exist(['login_name' => $login_name], 'login_name');
 			if (!$ret['success']) {
 				return array(
 					'login_name' => $login_name,
