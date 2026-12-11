@@ -578,7 +578,7 @@ class GUI {
 		$layer = array_reverse($layerset['list']);
 		echo '<div class="dropZone" ondragenter="handleDragEnter(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"></div>';
 		for($i = 0; $i < count($layer); $i++){
-			echo '<div class="dragObject" style="height: 16px;" draggable="true" ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"><span>' . $layer[$i]['Name_or_alias'] . '</span><input name="active_layers[]" type="hidden" value="'.$layer[$i]['layer_id'].'"></div>';
+			echo '<div class="dragObject" style="height: auto" draggable="true" ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)"><span>' . $layer[$i]['Name_or_alias'] . '</span><input name="active_layers[]" type="hidden" value="'.$layer[$i]['layer_id'].'"></div>';
 			echo '<div class="dropZone" ondragenter="handleDragEnter(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"></div>';
 		}
 	}
@@ -8625,7 +8625,7 @@ class GUI {
 			$layer->name = sonderzeichen_umwandeln($layer->name);
 			$layer->metadata->set("ows_title", $layer->name);
 			$rect = rectObj($bb[0], $bb[1], $bb[2], $bb[3]);
-			if ($layer->metadata->get('ows_srs') != 'EPSG:' . $this->user->rolle->epsg_code){
+			if ($layer->metadata->get('ows_srs') != '' AND $layer->metadata->get('ows_srs') != 'EPSG:' . $this->user->rolle->epsg_code){
 				$projFROM = new projectionObj("init=epsg:" . $this->user->rolle->epsg_code);
 				$projTO = new projectionObj("init=" . $layer->metadata->get('ows_srs'));
 				$rect->project($projFROM, $projTO);
@@ -16170,6 +16170,7 @@ class GUI {
   }
 
 	function layerCommentForm() {
+		$this->user->rolle->hide_deactivated_layers = true;
 		$this->neuLaden();
 		$this->saveMap('');
 		$currenttime=date('Y-m-d H:i:s',time());

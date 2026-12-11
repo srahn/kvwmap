@@ -126,11 +126,7 @@
 				<tr>
 					<td>
 						<div style="overflow-y: auto; max-height: <? echo ($legend_height - 80); ?>px">
-							<ul>
-								<li>
-									<div id="drawingOrderForm"></div>
-								</li>
-							</ul>
+							<div id="drawingOrderForm"></div>
 						</div>
 					</td>
 				</tr>

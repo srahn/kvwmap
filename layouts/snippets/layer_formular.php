@@ -1236,7 +1236,7 @@ from
 												'output' => $updatecycle->get('updatecycle')
 											);
 										},
-										$this->layerdata['updatecycles']
+										$this->layerdata['updatecycles'] ?: []
 									),
 									$this->formvars['updatecycle'],
 									1,
@@ -1262,7 +1262,7 @@ from
 												'output' => $geographic_identifier->get('geographic_identifier')
 											);
 										},
-										$this->layerdata['geographic_identifiers']
+										$this->layerdata['geographic_identifiers'] ?: []
 									),
 									$this->formvars['geographic_identifier'],
 									1,
@@ -1295,7 +1295,7 @@ from
 												'output' => $source_system->get('source_system')
 											);
 										},
-										$this->layerdata['source_systems']
+										$this->layerdata['source_systems'] ?: []
 									),
 									$this->formvars['source_system'],
 									1,
@@ -1321,7 +1321,7 @@ from
 												'output' => $accuracy->get('accuracy')
 											);
 										},
-										$this->layerdata['accuracies']
+										$this->layerdata['accuracies'] ?: []
 									),
 									$this->formvars['accuracy'],
 									1,
