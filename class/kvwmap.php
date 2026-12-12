@@ -11546,7 +11546,7 @@ class GUI {
 		}
 		if (!empty($instead_updates)) {			# statt zu Löschen sollen hier nur die Auto-Felder gesetzt werden
 			$sql = "
-				UPDATE
+				UPDATE ONLY
 					" . pg_quote($layer['maintable']) . "
 				SET
 					" . implode(', ', $instead_updates) . "
@@ -11630,7 +11630,7 @@ class GUI {
 				}
 
 				$sql = "
-					DELETE FROM
+					DELETE FROM ONLY 
 						" . pg_quote($layer['maintable']) . "
 					WHERE
 						" . pg_quote($layer['oid']) . " = '" . $oid . "'
@@ -16944,7 +16944,7 @@ class GUI {
 							$where_condition = $layerset[$layer_id][0]['oid'] . " = '" . $oid . "'";
 
 							$sql = $sql_lock . "
-								UPDATE
+								UPDATE ONLY
 									" . pg_quote($tablename) . "
 								SET
 									" . implode(', ', $attributes_set) . "
