@@ -8668,7 +8668,7 @@ class GUI {
 			$layer->name = sonderzeichen_umwandeln($layer->name);
 			$layer->metadata->set("ows_title", $layer->name);
 			$rect = rectObj($bb[0], $bb[1], $bb[2], $bb[3]);
-			if ($layer->metadata->get('ows_srs') != 'EPSG:' . $this->user->rolle->epsg_code){
+			if ($layer->metadata->get('ows_srs') != '' AND $layer->metadata->get('ows_srs') != 'EPSG:' . $this->user->rolle->epsg_code){
 				$projFROM = new projectionObj("init=epsg:" . $this->user->rolle->epsg_code);
 				$projTO = new projectionObj("init=" . $layer->metadata->get('ows_srs'));
 				$rect->project($projFROM, $projTO);
@@ -11593,7 +11593,7 @@ class GUI {
 		}
 		if (!empty($instead_updates)) {			# statt zu Löschen sollen hier nur die Auto-Felder gesetzt werden
 			$sql = "
-				UPDATE
+				UPDATE ONLY
 					" . pg_quote($layer['maintable']) . "
 				SET
 					" . implode(', ', $instead_updates) . "
@@ -11677,7 +11677,7 @@ class GUI {
 				}
 
 				$sql = "
-					DELETE FROM
+					DELETE FROM ONLY 
 						" . pg_quote($layer['maintable']) . "
 					WHERE
 						" . pg_quote($layer['oid']) . " = '" . $oid . "'
@@ -16205,6 +16205,7 @@ class GUI {
   }
 
 	function layerCommentForm() {
+		$this->user->rolle->hide_deactivated_layers = true;
 		$this->neuLaden();
 		$this->saveMap('');
 		$currenttime=date('Y-m-d H:i:s',time());
@@ -16994,7 +16995,7 @@ class GUI {
 							$where_condition = $layerset[$layer_id][0]['oid'] . " = '" . $oid . "'";
 
 							$sql = $sql_lock . "
-								UPDATE
+								UPDATE ONLY
 									" . pg_quote($tablename) . "
 								SET
 									" . implode(', ', $attributes_set) . "
