@@ -788,8 +788,8 @@ class ddl extends drucklayout{
 						# zurück zur Startseite des Datensatzes
 						$this->pdf->reopenObject($this->record_startpage);
 					}
-					$this->gui->map->width = $this->layout['elements'][$attributes['name'][$j]]['width'] * MAPFACTOR;
-					$this->gui->map->height = $this->layout['elements'][$attributes['name'][$j]]['width'] * MAPFACTOR;
+					$this->gui->map->width = ($this->layout['elements'][$attributes['name'][$j]]['width'] ?: 100) * MAPFACTOR;
+					$this->gui->map->height = ($this->layout['elements'][$attributes['name'][$j]]['width'] ?: 100) * MAPFACTOR;
 					$oid = $this->result[$i][$this->layerset['maintable'].'_oid'];
 					# Rollenlayer zum Highlighten erzeugen und auf Objekt zoomen
 					if ($oid != '') {
@@ -2285,14 +2285,25 @@ class ddl extends drucklayout{
 			</tr>
 			<tr>
 				<td colspan="2" valign="bottom" style="border-right:1px solid #C3C7C3">&nbsp;unterhalb&nbsp;von:</td>
-				<td style="border-right:1px solid #C3C7C3"></td>
+				<td style="border-right:1px solid #C3C7C3">&nbsp;Ausrichtung:</td>
 				<td colspan="2" valign="bottom">&nbsp;Platzierung:</td>
 			</tr>
 			<tr>
 				<td colspan="2" valign="top" style="border-right:1px solid #C3C7C3">
 					<input type="text" onmouseenter="show_select(this, \'attributes\')" name="textoffset_attribute[]" value="'.$texts[$i]['offset_attribute'].'">
 				</td>
-				<td style="border-right:1px solid #C3C7C3"></td>
+				<td style="border-right:1px solid #C3C7C3">
+				' . output_select(
+							'textjustification[]',
+							[
+								['value' => 'left', 'output' => 'linksbündig'],
+								['value' => 'right', 'output' => 'rechtsbündig'],
+								['value' => 'center', 'output' => 'zentriert'],
+								['value' => 'full', 'output' => 'Blocksatz']
+							],
+							$texts[$i]['justification']
+						) . '
+				</td>
 				<td align="left" valign="top">
 					<select style="width: 110px" name="texttype[]">
 						<option value="0">normal</option>';

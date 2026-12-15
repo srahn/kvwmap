@@ -514,7 +514,7 @@
 							<br>
 							<table id="ddl_attributes" border="0" cellpadding="3" cellspacing="0" style="width: 100%; border-bottom:1px solid #C3C7C3">
 								<tr>
-									<td align="center" style="border-top:2px solid #C3C7C3" colspan=8><span class="fett">&nbsp;Attribute</span></td>
+									<td align="center" style="border-top:2px solid #C3C7C3" colspan="10"><span class="fett">&nbsp;Attribute</span></td>
 								</tr><?
 								if ($this->formvars['selected_layer_id'] != '') {
 									for ($i = 0; $i < count($this->ddl->attributes['type']); $i++){
@@ -523,7 +523,7 @@
 												$this->ddl->attributes['alias'][$i] = $this->ddl->attributes['name'][$i];
 											} ?>
 											<tr>
-												<td class="fett" align="left" style="border-top:2px solid #C3C7C3" colspan="8" onclick="toggle('<? echo $this->ddl->attributes['name'][$i]; ?>');"><?
+												<td class="fett" align="left" style="border-top:2px solid #C3C7C3" colspan="10" onclick="toggle('<? echo $this->ddl->attributes['name'][$i]; ?>');"><?
 												if ($this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['xpos'] == '') { ?>
 													<img id="img_<? echo $this->ddl->attributes['name'][$i]; ?>" src="<? echo GRAPHICSPATH.'plus.gif'?>">&nbsp;<? echo $this->ddl->attributes['alias'][$i].' ($'.$this->ddl->attributes['name'][$i].')'; }
 												else { ?>
@@ -539,7 +539,7 @@
 														<td style="border-top:1px solid #C3C7C3;border-right:1px solid #C3C7C3">
 															<input type="text" name="posx_<? echo $this->ddl->attributes['name'][$i]; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['xpos']; ?>" size="5">
 														</td>
-														<td style="border-top:1px solid #C3C7C3" align="left" colspan="5" align="center">
+														<td style="border-top:1px solid #C3C7C3" align="left" colspan="8" align="center">
 															&nbsp;Druckrahmen:&nbsp;
 															<select title="Druckrahmen" name="font_<? echo $this->ddl->attributes['name'][$i]; ?>">
 																<option value=""> - Bitte wählen - </option><?
@@ -588,7 +588,7 @@
 													<tr id="tr2_<? echo $this->ddl->attributes['name'][$i]; ?>" <? if($this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['xpos'] == ''){echo 'style="display:none"';} ?>>
 														<td>&nbsp;&nbsp;&nbsp;y:</td>
 														<td><input type="text" name="posy_<? echo $this->ddl->attributes['name'][$i]; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['ypos']; ?>" size="5"></td>
-														<td colspan="5">&nbsp;</td>
+														<td colspan="8">&nbsp;</td>
 													</tr><?
 												} break;
 										
@@ -613,25 +613,32 @@
 														</td>
 														<td style="border-top:1px solid #C3C7C3; width: 60px; text-align: left;">
 															<label
-																for="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
-																title="<? echo $strTitleWidth; ?>"
-															>Breite:</label>
+																for="justification_<? echo $this->ddl->attributes['name'][$i]; ?>"
+																title="<? echo $strTitleJustification; ?>"
+															>Ausrichtung:</label>
 														</td>
-														<td style="border-top:1px solid #C3C7C3; width: 100%">
-															<input
-																id="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
-																type="number"
-																min="0"
-																max="1200"
-																title="<? echo $strTitleWidth; ?>"
-																name="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
-																value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['width']; ?>"
-																size="5"
-															><label
+														<td style="border-top:1px solid #C3C7C3;">
+															<?
+																echo output_select(
+																	'justification_' . $this->ddl->attributes['name'][$i],
+																	[
+																		['value' => 'left', 'output' => 'linksbündig'],
+																		['value' => 'right', 'output' => 'rechtsbündig'],
+																		['value' => 'center', 'output' => 'zentriert'],
+																		['value' => 'full', 'output' => 'Blocksatz']
+																	],
+																	$this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['justification']
+																);
+															?>
+														</td>
+														<td style="border-top:1px solid #C3C7C3;">
+															<label
 																for="fontsize_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																title="<? echo $strTitleFontsize; ?>"
-																style="margin-left: 8px"
-															>Größe:</label><input
+															>Größe:</label>
+														</td>
+														<td style="border-top:1px solid #C3C7C3;">
+															<input
 																id="fontsize_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																type="number"
 																min="1"
@@ -639,8 +646,7 @@
 																title="<? echo $strTitleFontsize; ?>"
 																name="fontsize_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['fontsize']; ?>"
-																size="2"
-																style="margin-left: 2px; width: 45px"
+																size="3"
 															>
 														</td>
 														<td style="border-top:1px solid #C3C7C3;">
@@ -722,6 +728,24 @@
 														</td>
 														<td>
 															<label
+																for="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
+																title="<? echo $strTitleWidth; ?>"
+															>Breite:</label>
+														</td>
+														<td>
+															<input
+																id="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
+																type="number"
+																min="0"
+																max="1200"
+																title="<? echo $strTitleWidth; ?>"
+																name="width_<? echo $this->ddl->attributes['name'][$i]; ?>"
+																value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['name'][$i]]['width']; ?>"
+																size="3"
+															>
+														</td>
+														<td>
+															<label
 																for="label_<? echo $this->ddl->attributes['name'][$i]; ?>"
 																title="<? echo $strTitleLabel; ?>"
 															>
@@ -768,7 +792,7 @@
 									}
 									if ($this->ddl->attributes['the_geom'] != '') { ?>
 										<tr>
-											<td class="fett" align="left" style="border-top:2px solid #C3C7C3; border-bottom:1px solid #C3C7C3" colspan="8" onclick="toggle('<? echo $this->ddl->attributes['the_geom']; ?>');">
+											<td class="fett" align="left" style="border-top:2px solid #C3C7C3; border-bottom:1px solid #C3C7C3" colspan="10" onclick="toggle('<? echo $this->ddl->attributes['the_geom']; ?>');">
 											<? if($this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['xpos'] == ''){ ?>
 												<img id="img_<? echo $this->ddl->attributes['the_geom']; ?>" src="<? echo GRAPHICSPATH.'plus.gif'?>">&nbsp;Geometrie
 											<? }else{ ?>
@@ -779,8 +803,6 @@
 										<tr id="tr1_<? echo $this->ddl->attributes['the_geom']; ?>" <? if($this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['xpos'] == ''){echo 'style="display:none"';} ?>>
 											<td>&nbsp;&nbsp;&nbsp;x:</td>
 											<td><input type="text" title="negative Werte bewirken eine rechtsbündige Ausrichtung" name="posx_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['xpos']; ?>" size="5"></td>
-											<td width="60px">&nbsp;Breite:</td>
-											<td><input	type="text" name="width_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['width']; ?>" size="5"></td>
 											<td>
 												<label for="border_<? echo $this->ddl->attributes['the_geom']; ?>">
 														hervorheben:
@@ -801,35 +823,11 @@
 													'width: 190px'
 												); ?>
 											</td>
-											<td>
-												Themenauswahl:&nbsp;<span data-tooltip="In der Karte, welche im Druck verwendet wird, werden alle Layer angezeigt, die in der ausgewählten Themenauswahl enthalten sind und zur aktuellen Stelle gehören, unabhängig welcher Nutzer druckt. Ist keine Themenauswahl angegeben, werden die Layer gedruckt, die gerade in der Karte für den aktiven Nutzer zum Zeitpunkt des Drucks eingeschaltet sind. Hier stehen alle Themenauswahlen zur Auswahl, die keine user_id haben." style="--left: -500px"></span>
-											</td>
-										</tr>
-										<tr id="tr2_<? echo $this->ddl->attributes['the_geom']; ?>" <? if($this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['xpos'] == ''){echo 'style="display:none"';} ?>>
-											<td>&nbsp;&nbsp;&nbsp;y:</td>
-											<td><input type="text" name="posy_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['ypos']; ?>" size="5"></td>
-											<td style="width: 60px; text-align: right;">
-												<label
-													for="offset_attribute_<? echo $this->ddl->attributes['the_geom']; ?>"
-													title="<? echo $strTitleOffset_attribute; ?>"
-												>
-													unterhalb&nbsp;von:
-												</label>
-											</td>
-											<td align="left" align="center">
-												<input
-													id="offset_attribute_<? echo $this->ddl->attributes['the_geom']; ?>"
-													type="text"
-													title="<? echo $strTitleOffset_attribute; ?>"
-													onmouseenter="show_select(this, 'attributes')"
-													name="offset_attribute_<? echo $this->ddl->attributes['the_geom']; ?>"
-													value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['offset_attribute']; ?>"
-													style="width: 150px"
-												>
-											</td>
 											<td width="60px">&nbsp;Rand:</td>
-											<td><input	type="text" name="fontsize_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['fontsize']; ?>" size="5"> m</td>
-											<td colspan="3"><?
+											<td><input	type="text" name="fontsize_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['fontsize']; ?>" size="3"> m</td>
+											<td colspan="5">
+												Themenauswahl:&nbsp;<span data-tooltip="In der Karte, welche im Druck verwendet wird, werden alle Layer angezeigt, die in der ausgewählten Themenauswahl enthalten sind und zur aktuellen Stelle gehören, unabhängig welcher Nutzer druckt. Ist keine Themenauswahl angegeben, werden die Layer gedruckt, die gerade in der Karte für den aktiven Nutzer zum Zeitpunkt des Drucks eingeschaltet sind. Hier stehen alle Themenauswahlen zur Auswahl, die keine user_id haben." style="--left: -500px"></span>
+												<?
 												$result = $this->user->rolle->getLayerComments(null, null, null, true);
 												if (!$result['success']) { ?>
 													<span style="color: yellow; background-color: red;">
@@ -854,6 +852,33 @@
 														1 // size
 													);
 												} ?>
+											</td>
+										</tr>
+										<tr id="tr2_<? echo $this->ddl->attributes['the_geom']; ?>" <? if($this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['xpos'] == ''){echo 'style="display:none"';} ?>>
+											<td>&nbsp;&nbsp;&nbsp;y:</td>
+											<td><input type="text" name="posy_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['ypos']; ?>" size="5"></td>
+											<td style="width: 60px; text-align: right;">
+												<label
+													for="offset_attribute_<? echo $this->ddl->attributes['the_geom']; ?>"
+													title="<? echo $strTitleOffset_attribute; ?>"
+												>
+													unterhalb&nbsp;von:
+												</label>
+											</td>
+											<td align="left" align="center">
+												<input
+													id="offset_attribute_<? echo $this->ddl->attributes['the_geom']; ?>"
+													type="text"
+													title="<? echo $strTitleOffset_attribute; ?>"
+													onmouseenter="show_select(this, 'attributes')"
+													name="offset_attribute_<? echo $this->ddl->attributes['the_geom']; ?>"
+													value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['offset_attribute']; ?>"
+													style="width: 150px"
+												>
+											</td>
+											<td width="60px">&nbsp;Breite:</td>
+											<td><input	type="text" name="width_<? echo $this->ddl->attributes['the_geom']; ?>" value="<? echo $this->ddl->selectedlayout[0]['elements'][$this->ddl->attributes['the_geom']]['width']; ?>" size="5"></td>
+											<td colspan="5">
 											</td>
 										</tr><?
 									}
