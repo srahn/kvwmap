@@ -143,11 +143,12 @@ class ddl extends drucklayout{
 					$text = $this->substituteFreitext($this->layout['texts'][$j]['text'], $i, $pagenumber, $pagecount, $preview);
 					$width = $this->layout['texts'][$j]['width'];
 					$border = $this->layout['texts'][$j]['border'];
+					$justification = $this->layout['texts'][$j]['justification'];
 					if ($text == 'WIRO-Kartenserver') {
 						$this->debug->write('Druck pk: write freetext: ' . $text . ' offsety: ' . $offsety . ' x: ' . $offsetx);
 						$this->pdf->addJpegFromFile(DRUCKRAHMEN_PATH . 'wiro-bg-druck02.jpg', 1 + $offsetx, 785, 590);
 					}
-					$y = $this->putText($text, $this->layout['texts'][$j]['size'], $width, $x, $y, $offsetx, $border, $type);
+					$y = $this->putText($text, $this->layout['texts'][$j]['size'], $width, $x, $y, $offsetx, $border, $type, $justification);
 					if(!$this->miny[$this->pdf->currentContents] OR $this->miny[$this->pdf->currentContents] > $y)$this->miny[$this->pdf->currentContents] = $y;		# miny ist die unterste y-Position das aktuellen Datensatzes 					
 					if($type != 'everypage' AND $this->pdf->currentContents != end($this->pdf->objects['3']['info']['pages'])+1)$this->pdf->closeObject();			# falls in eine alte Seite geschrieben wurde, zurückkehren
 				}
@@ -627,6 +628,7 @@ class ddl extends drucklayout{
 							$border = $this->layout['elements'][$attributes['name'][$j]]['border'];
 							$label = $this->layout['elements'][$attributes['name'][$j]]['label'];
 							$margin = $this->layout['elements'][$attributes['name'][$j]]['margin'];
+							$justification = $this->layout['elements'][$attributes['name'][$j]]['justification'];
 							$pagecount = count($this->pdf->objects['3']['info']['pages']);
 
 							if ($label != '') {
@@ -725,7 +727,7 @@ class ddl extends drucklayout{
 												$y2 = $miny_array - 20;
 											}
 											$text = $this->get_result_value_output($values[$v], $i, $j, $preview);
-											$miny_array = $this->putText($text, $zeilenhoehe, $width, $x, $y2, $offsetx, $border);
+											$miny_array = $this->putText($text, $zeilenhoehe, $width, $x, $y2, $offsetx, $border, 'running', $justification);
 										}
 									}
 									$y = $miny_array;
@@ -737,7 +739,7 @@ class ddl extends drucklayout{
 									}
 									else {
 										$text = $this->get_result_value_output($value, $i, $j, $preview);
-										$y = $this->putText($text, $zeilenhoehe, $width, $x, $y, $offsetx, $border);
+										$y = $this->putText($text, $zeilenhoehe, $width, $x, $y, $offsetx, $border, 'running', $justification);
 									}
 								}
 								if (!$this->miny[$this->pdf->currentContents] OR $this->miny[$this->pdf->currentContents] > $y) {
@@ -1025,7 +1027,7 @@ class ddl extends drucklayout{
 		return $y;
 	}
 
-	function putText($text, $fontsize, $width, $x, $y, $offsetx, $border = false, $type = 'running'){	
+	function putText($text, $fontsize, $width, $x, $y, $offsetx, $border = false, $type = 'running', $justification = 'left'){	
 		if($y < $this->pdf->ez['bottomMargin']){
 			$nextpage = $this->getNextPage($this->pdf->currentContents);
 			if($nextpage != NULL){
@@ -1040,22 +1042,20 @@ class ddl extends drucklayout{
 			}
 			$y = $this->layout['height'] - $this->layout['margin_top'] - 20;
 		}
-		if($x < 0){		# rechtsbündig
+		if($x < 0){		# x-Pos vom rechten Rand
 			$x = $this->layout['width'] + $x;
 			$x = $x + $offsetx;
-			$options = array('aright'=>$x, 'justification'=>'right');
+			$options = array('aright'=>$x, 'justification' => $justification);
 		}
-		else{							# linksbündig
+		else{					# x-Pos vom linken Rand
 			$x = $x + $offsetx;
 			if($width != ''){
 				$right = $this->layout['width'] - $width - $x;
-				$just = 'full';
 			}
 			else{
 				$right = NULL;
-				$just = 'left';
 			}
-			$options = array('aleft'=>$x, 'right'=>$right, 'justification'=>$just);
+			$options = array('aleft'=>$x, 'right'=>$right, 'justification' => $justification);
 		}
 		$fh = $this->pdf->getFontHeight($fontsize);
 		$y = $y + $fh;
@@ -1765,7 +1765,8 @@ class ddl extends drucklayout{
 					'width' => ($formvars['width_'			. $attributes['name'][$i]] ? $formvars['width_'			. $attributes['name'][$i]] : 'NULL'),
 					'border' => ($formvars['border_'		. $attributes['name'][$i]] ? $formvars['border_'		. $attributes['name'][$i]] : 'NULL'),
 					'font' => ($formvars['font_'			. $attributes['name'][$i]] ? "'" . $formvars['font_'			. $attributes['name'][$i]] . "'" : 'NULL'),
-					'fontsize' => ($formvars['fontsize_'	. $attributes['name'][$i]] ? $formvars['fontsize_'	. $attributes['name'][$i]] : 'NULL')
+					'fontsize' => ($formvars['fontsize_'	. $attributes['name'][$i]] ? $formvars['fontsize_'	. $attributes['name'][$i]] : 'NULL'),
+					'justification' => ($formvars['justification_' . $attributes['name'][$i]] ? "'" . $formvars['justification_' . $attributes['name'][$i]] . "'" : "'left'")
 				];
 				$sql = "
 					INSERT INTO
@@ -1922,7 +1923,8 @@ class ddl extends drucklayout{
 					'width' => ($formvars['width_'			. $attributes['name'][$i]] ? $formvars['width_'			. $attributes['name'][$i]] : 'NULL'),
 					'border' => ($formvars['border_'		. $attributes['name'][$i]] ? $formvars['border_'		. $attributes['name'][$i]] : 'NULL'),
 					'font' => ($formvars['font_'			. $attributes['name'][$i]] ? "'" . $formvars['font_'			. $attributes['name'][$i]] . "'" : 'NULL'),
-					'fontsize' => ($formvars['fontsize_'	. $attributes['name'][$i]] ? $formvars['fontsize_'	. $attributes['name'][$i]] : 'NULL')
+					'fontsize' => ($formvars['fontsize_'	. $attributes['name'][$i]] ? $formvars['fontsize_'	. $attributes['name'][$i]] : 'NULL'),
+					'justification' => ($formvars['justification_' . $attributes['name'][$i]] ? "'" . $formvars['justification_' . $attributes['name'][$i]] . "'" : "'left'")
 				];
 				$sql = "
 					INSERT INTO
@@ -1971,6 +1973,7 @@ class ddl extends drucklayout{
         if($formvars['textangle'][$i] != '')$sql .= ", angle = ".(int)$formvars['textangle'][$i];
         else $sql .= ", angle = NULL";
         $sql .= ", font = '".$formvars['textfont'][$i]."'";
+				$sql .= ", justification = '" . $formvars['textjustification'][$i] . "'";
         if($formvars['texttype'][$i] == '')$formvars['texttype'][$i] = 0;
         $sql .= ", type = '".$formvars['texttype'][$i]."'";
         $sql .= " WHERE id = ".(int)$formvars['text_id'][$i];
@@ -2301,7 +2304,11 @@ class ddl extends drucklayout{
 								['value' => 'center', 'output' => 'zentriert'],
 								['value' => 'full', 'output' => 'Blocksatz']
 							],
-							$texts[$i]['justification']
+							$texts[$i]['justification'],
+							null,
+							null,
+							null,
+							'width: 110px'
 						) . '
 				</td>
 				<td align="left" valign="top">

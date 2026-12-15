@@ -12,4 +12,12 @@ UPDATE kvwmap.druckfreitexte
 SET justification = 'full'
 WHERE width IS NOT NULL;
 
+UPDATE kvwmap.ddl_elemente
+SET justification = 'right'
+WHERE xpos < 0;
+
+UPDATE kvwmap.druckfreitexte
+SET justification = 'right'
+WHERE posx < 0;
+
 COMMIT;
