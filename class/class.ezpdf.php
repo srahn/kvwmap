@@ -1863,8 +1863,8 @@ class Cezpdf extends Cpdf
     {
         // this function will intially be used to implement underlining support, but could be used for a range of other
         // purposes
-        $search = ['<u>', '<U>', '</u>', '</U>'];
-        $replace = ['<c:uline>', '<c:uline>', '</c:uline>', '</c:uline>'];
+        $search = ['<u>', '<U>', '</u>', '</U>', '<box>', '</box>'];
+        $replace = ['<c:uline>', '<c:uline>', '</c:uline>', '</c:uline>', '<c:box>', '</c:box>'];
 
         return str_replace($search, $replace, $text);
     }
@@ -2333,6 +2333,40 @@ class Cezpdf extends Cpdf
                 break;
         }
     }
+
+    function box($info){
+			// a callback function to create a box around the text
+					$i = $info['nCallback'];
+			$lineFactor=0.1; // the thickness of the line as a proportion of the height. also the drop of the line.
+			switch($info['status']){
+					case 'start':    
+					if (!isset($this->ez['links'])){
+							$this->ez['links']=array();
+					}
+					$this->ez['links'][$i] = array('x'=>$info['x'],'y'=>$info['y'],'angle'=>$info['angle'],'decender'=>$info['decender'],'height'=>$info['height'], 'maxx'=>0);
+					$this->saveState();
+					$thick = $info['height']*$lineFactor;
+					$this->setLineStyle($thick);
+					break;
+							case 'eol': 
+									if($this->ez['links'][$i]['maxx'] < $info['x']){
+											$this->ez['links'][$i]['maxx'] = $info['x'];
+									}
+							break;
+					case 'end':
+					// the end of the link
+					// assume that it is the most recent opening which has closed
+					$start = $this->ez['links'][$i];
+									if($start['maxx'] < $info['x']){
+											$start['maxx'] = $info['x'];
+									}
+									$oben = $start['y']+$start['height'];
+									$padding = 0.2 * $start['height'];
+									$this->rectangle($start['x']-1*$padding, $oben, $start['maxx']-$start['x']+2*$padding, $info['y']-$oben-2*$padding);
+					# $this->restoreState();
+					break;
+			}
+			}
 
     /**
      * a callback function to support comment annotation.
