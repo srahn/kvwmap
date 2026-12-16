@@ -2149,7 +2149,7 @@ thead.gle th {
 .gle-view {
 	display: flex;
 	position: sticky;
-  right: 18px;
+  right: 8px;
   height: 18px;
 	clip-path: polygon(100% 0px, 100% 18px, calc(100% - 18px) 18px, calc(100% - 18px) 0px);
 	transition: clip-path 0.2s ease;

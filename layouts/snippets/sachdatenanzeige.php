@@ -15,7 +15,7 @@ if ($this->formvars['window_type'] != 'overlay') { ?>
 		<i id="expand_collapse_button" class="fa fa-expand hover-border" aria-hidden="true"></i>
 	</a><?
 } ?>
-<a href="javascript:scrollbottom();" style="float: right; margin-top: 2;" title="<? echo $strToBottom; ?>">
+<a href="javascript:scrollbottom();" style="float: right; margin-top: 2px; margin-right: 7px; z-index: 1000; position: relative;" title="<? echo $strToBottom; ?>">
 	<i class="fa fa-arrow-down hover-border" aria-hidden="true"></i>
 </a>
 <a name="oben"></a><?
@@ -188,7 +188,7 @@ if($this->formvars['printversion'] == '' AND $this->formvars['window_type'] != '
 
 <?
 if($this->formvars['printversion'] == ''){ ?>
-	<a style="float: right" href="javascript:scrolltop();"	title="<? echo $strToTop; ?>">
+	<a style="float: right; margin-right: 7; z-index: 1000; position: relative;" href="javascript:scrolltop();"	title="<? echo $strToTop; ?>">
 		<i class="fa fa-arrow-up hover-border" aria-hidden="true"></i>
 	</a>
 <? 
