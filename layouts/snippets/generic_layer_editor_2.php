@@ -264,7 +264,7 @@ if ($doit == true) {
 									}
 								}
 								echo '<div class="'.$layer['layer_id'].'_group_'.$groupname_short.' tab tab_' . $layer['layer_id'] . '_' . $k . '_' . $tabname . ' ' . $visibility . '" style="' . $css . '">
-												<table ' . ($groupname_short == $tabname? 'style="display: none"' : '') . ' width="100%" class="tglegroup" border="0" cellspacing="0" cellpadding="0"><tbody class="gle glehead">
+												<table ' . ((!$collapsed AND $groupname_short == $tabname)? 'style="display: none"' : '') . ' width="100%" class="tglegroup" border="0" cellspacing="0" cellpadding="0"><tbody class="gle glehead">
 													<tr>
 														<td colspan="40">&nbsp;<a href="javascript:void(0);" onclick="toggle_group(\''.$layer['layer_id'].'_'.$j.'_'.$k.'\',\'' . $layer['gle_view'] . '\')">
 															<img id="group_img'.$layer['layer_id'].'_'.$j.'_'.$k.'" border="0" src="'.GRAPHICSPATH; if($collapsed)echo 'plus.gif'; else echo 'minus.gif'; echo '"></a>&nbsp;&nbsp;<span class="fett">'.$groupname.'</span>
