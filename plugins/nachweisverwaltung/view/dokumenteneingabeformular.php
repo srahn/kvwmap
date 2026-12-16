@@ -129,7 +129,8 @@ $legendheight = $this->map->height + 20;
 	.dokein-dokmeta2-child-tarea textarea, 
 	.dokein-dokmeta3-format-obj select, 
 	.dokein-geom-uebernehmen-obj select, 
-	#dokein-doksend {
+	#dokein-doksend,
+	#dokein-import {
 		width:calc(100% - 60px);
 	}
 	#dokein-side-attributes{
@@ -220,8 +221,9 @@ $legendheight = $this->map->height + 20;
 	.dokein-dokmeta3-geprueft {
 		margin: 5px 0px 10px 0px;
 	}
-	#dokein-doksend {
-		margin: 25px 0px 15px 6px;
+	#dokein-doksend,
+	#dokein-import {
+		margin: 22px 0px 15px 6px;
 		text-align: center;
 	}
 	#dokein-foot {
@@ -508,6 +510,16 @@ $legendheight = $this->map->height + 20;
 					</div>
 					<div class="dokein-geom-uebernehmen-child">
 							<input type="checkbox" name="singlegeom" value="true" <? if($this->formvars['singlegeom'])echo 'checked="true"'; ?>><? echo $strSingleGeoms; ?>
+					</div>
+					<div id="dokein-import">
+						<input type="button" onclick="document.getElementById('data_import').style.display='';" value="<? echo $strDataImport; ?>" title="<? echo $strDataImportTitle; ?>">
+						<div id="data_import" style="position: fixed; top: 50%; left: 50%; margin-top: -220px; margin-left: -300px;display: none;box-shadow: 6px 5px 7px #777;">
+							<div style="position: absolute;top: 0px;right: 0px"><a href="javascript:void(0)" onclick="document.getElementById('data_import').style.display='none';" title="Schlie&szlig;en"><img style="border:none" src="graphics/exit2.png"></img></a></div>
+							<? 
+								$this->formvars['after_import_action'] = 'use_geometry';
+								include(SNIPPETS.'data_import.php'); 
+							?>
+						</div>
 					</div>
 				</div>
 				<div id="dokein-doksend">
