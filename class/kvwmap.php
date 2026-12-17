@@ -17342,7 +17342,7 @@ class GUI {
 
 	function SachdatenAnzeige($rect) {
 		$this->qlayerset = array();
-		$queryfield = ($this->user->rolle->singlequery == 2 ? 'thema' : 'qLayer');
+		$queryfield = ($this->user->rolle->singlequery >= 2 ? 'thema' : 'qLayer');
 		$last_query_deleted = false;
 		if ($this->last_query != '') {
 			foreach ($this->last_query['layer_ids'] as $layer_id) {
@@ -17355,7 +17355,7 @@ class GUI {
 		$this->queryrect = $rect;
 		# Abfragen der Layer, die zur Stelle gehören
 		$layer = $this->user->rolle->getLayer('', true);
-		$rollenlayer = $this->user->rolle->getRollenLayer('');
+		$rollenlayer = $this->user->rolle->getRollenLayer('', ($this->user->rolle->singlequery == '3'? 'import' : ''));
 		$layerset = array_merge($layer, $rollenlayer);
 		$anzLayer = count($layerset);
 		$layerset = $this->user->rolle->get_collection_layer($layerset);
@@ -18270,7 +18270,7 @@ class GUI {
     #$map = new MapObj('');
     #$map->shapepath = SHAPEPATH;
 		$found = false;
-		$queryfield = ($this->user->rolle->singlequery == 2? 'thema' : 'qLayer');
+		$queryfield = ($this->user->rolle->singlequery >= 2? 'thema' : 'qLayer');
     for ($i=0;$i<$anzLayer;$i++) {
 			if ($found)break;		# wenn in einem Layer was gefunden wurde, abbrechen
 			if ($layerset[$i]['connectiontype'] == 6 AND

@@ -527,7 +527,7 @@ class GUI {
     #$map = new MapObj('');
     #$map->shapepath = SHAPEPATH;
 		$found = false;
-		$queryfield = ($this->user->rolle->singlequery == 2? 'thema' : 'qLayer');
+		$queryfield = ($this->user->rolle->singlequery >= 2? 'thema' : 'qLayer');
     for ($i=0;$i<$anzLayer;$i++) {
 			if ($found)break;		# wenn in einem Layer was gefunden wurde, abbrechen
 			if ($layerset[$i]['connectiontype'] == 6 AND

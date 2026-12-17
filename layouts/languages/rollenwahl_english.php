@@ -36,6 +36,7 @@
 	$strMapQuery0="select multiple layers";
 	$strMapQuery1="select only one layer";
 	$strMapQuery2="no selection - query all active layers";
+	$strMapQuery3="no selection - query all active layers (without own layers)";
 	$strQuerymode="show query-results in window";
 	$strNewDatasetOrder="objectcreation-order";
 	$strAlwaysCreateNext="always capture the next dataset";

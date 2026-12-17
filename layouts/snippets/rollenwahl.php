@@ -624,6 +624,7 @@ if ($this->Fehlermeldung!='') {
 											<option value="0"<? if($this->user->rolle->singlequery == '0') { echo ' selected'; }	?>><? echo $strMapQuery0; ?></option>
 											<option value="1"<? if($this->user->rolle->singlequery == '1') { echo ' selected'; }	?>><? echo $strMapQuery1; ?></option>
 											<option value="2"<? if($this->user->rolle->singlequery == '2') { echo ' selected'; }	?>><? echo $strMapQuery2; ?></option>
+											<option value="3"<? if($this->user->rolle->singlequery == '3') { echo ' selected'; }	?>><? echo $strMapQuery3; ?></option>
 										</select>
 										&nbsp;
 										<span data-tooltip="<? echo $strHintMapQuery; ?>"></span>

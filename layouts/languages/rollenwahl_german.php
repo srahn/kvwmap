@@ -38,6 +38,7 @@
 	$strMapQuery0="mehrere Themen auswählen";
 	$strMapQuery1="ein Thema auswählen";
 	$strMapQuery2="keine Auswahl - alle aktiven Themen abfragen";
+	$strMapQuery3="keine Auswahl - alle aktiven Themen (ohne eigene Abfragen)";
 	$strQuerymode="Sachdatenanzeige in extra Fenster";
 	$strNewDatasetOrder="Reihenfolge Datensatz-Erfassung";
 	$strAlwaysCreateNext="Nach dem Speichern einen weiteren Datensatz erfassen";

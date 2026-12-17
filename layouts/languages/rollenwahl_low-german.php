@@ -31,6 +31,7 @@
 	$strMapQuery0="mehrere Themen ut wähln";
 	$strMapQuery1="een Thema ut wähln";
 	$strMapQuery2="keen Utwahl - all aktive Themen affraagen";
+	$strMapQuery3="keen Utwahl - all aktive Themen (ahn egen Affraag)";
 	$strQuerymode="Tüüchdatenaffraag in en egen Finster";
 	$strNewDatasetOrder="Riegfolg bi de Datensatz griepen";
 	$strAlwaysCreateNext="Nach dem Speichern einen weiteren Datensatz erfassen";
