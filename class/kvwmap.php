@@ -6447,7 +6447,8 @@ class GUI {
 			$auto_class_attribute = $this->formvars['klass_'.$this->formvars['chosen_layer_id']];
 			$result= $this->qlayerset[0]['shape'];
 		}
-		$this->createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute, $result);
+		$this->formvars['sql_' . $this->formvars['chosen_layer_id']] = str_ireplace([';', 'union '], '', $this->formvars['sql_' . $this->formvars['chosen_layer_id']]);
+		$this->createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute, $result, $this->formvars['sql_' . $this->formvars['chosen_layer_id']]);
 		$this->loadMap('DataBase');
     if ($oids != '') {
       # Polygon abfragen und Extent setzen
@@ -6545,7 +6546,7 @@ class GUI {
 		$this->zoomto_dataset();
 	}
 
-	function createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute = NULL, $result = NULL){
+	function createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute = NULL, $result = NULL, $sql = ''){
 		# Layer erzeugen
 		$data = $dbmap->getData($layerset[0]['layer_id']);
 		$data_parts = getDataParts($data);
@@ -6583,9 +6584,16 @@ class GUI {
 			$select .= $oid." IN ('" . implode("','", $oids) . "')";
 		}
 		else {
+			# Where-Klausel aus Sachdatenabfrage-SQL
+			if (strpos($sql, 'as query') !== false) {
+				$where = substr($sql,	strrpos(strtolower($sql), 'as query') + 9);
+			}
 			$wherepos = strpos(strtolower($select), 'where');
-			if($wherepos === false){
-				$select .= " WHERE true";
+			if ($wherepos === false) {
+				$select .= $where;
+			}
+			else {
+				$select .= ' AND ' . substr($where, 5);
 			}
 		}
 
