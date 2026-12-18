@@ -32,6 +32,7 @@ function addfreetext(){
 	newfreetext.childNodes[3].name = 'freetext_width' + newfreetext.id;
 	newfreetext.childNodes[4].name = 'freetext_height' + newfreetext.id;
 	newfreetext.childNodes[5].name = 'freetext_fontsize' + newfreetext.id;
+	newfreetext.childNodes[6].name = 'freetext_backgound' + newfreetext.id;
 	document.getElementById('main').appendChild(newfreetext);
 }
 
@@ -65,6 +66,12 @@ function start_resize(evt){
 		document.GUI.startheight.value = parseInt(freetext.firstChild.style.height);
 		document.GUI.startwidth.value = parseInt(freetext.firstChild.style.width);
 	}
+}
+
+function switch_backgound(object){
+	var div = object.parentNode.parentNode;
+	div.childNodes[6].value = (div.childNodes[6].value == 'white'? '' : 'white');
+	div.style.backgroundColor = div.childNodes[6].value;
 }
 
 function start_move(evt){
@@ -154,12 +161,13 @@ function preventflickering(evt){
       	$posy = 200;
 ?>
 	<!-- hier wird viel mit Childs und Parents anstatt mit ids gemacht, weil das nur die Vorlage für die nachher geclonten Freitexte ist -->
-	<div onmouseover="this.style.border='2px dotted grey'; this.lastChild.style.display=''; this.style.cursor='move';" onmouseout="this.style.border='1px solid black'; this.lastChild.style.display='none';" onmousedown="start_move(event);" onmouseup="deactivate();" title="Freitext" id="text" style="display:none; background-color: white; border: 1px solid black; position: absolute; visibility: visible; left: <? echo $posx; ?>px; top: <? echo $posy; ?>px; padding:3px"><textarea wrap="off" name="freetext" onclick="if(this.innerHTML == 'hier Text eingegeben...')this.innerHTML='';" style="overflow: hidden; resize: none; width: 150px; height: 70px; border: none; background-color:transparent; font-size: <? echo $size; ?>px; font-family: Helvetica;">hier Text eingegeben...</textarea><input type="hidden" name="freetext_posx" value="<? echo $posx; ?>"><input type="hidden" name="freetext_posy" value="<? echo $posy; ?>"><input type="hidden" name="freetext_width" value="150"><input type="hidden" name="freetext_height" value="70"><input type="hidden" name="freetext_fontsize" value="<? echo $size; ?>">
+	<div onmouseover="this.style.border='2px dotted grey'; this.lastChild.style.display=''; this.style.cursor='move';" onmouseout="this.style.border='1px solid black'; this.lastChild.style.display='none';" onmousedown="start_move(event);" onmouseup="deactivate();" title="Freitext" id="text" style="display:none; background-color: white; border: 1px solid black; position: absolute; visibility: visible; left: <? echo $posx; ?>px; top: <? echo $posy; ?>px; padding:3px"><textarea wrap="off" name="freetext" onclick="if(this.innerHTML == 'hier Text eingegeben...')this.innerHTML='';" style="overflow: hidden; resize: none; width: 150px; height: 70px; border: none; background-color:transparent; font-size: <? echo $size; ?>px; font-family: Helvetica;">hier Text eingegeben...</textarea><input type="hidden" name="freetext_posx" value="<? echo $posx; ?>"><input type="hidden" name="freetext_posy" value="<? echo $posy; ?>"><input type="hidden" name="freetext_width" value="150"><input type="hidden" name="freetext_height" value="70"><input type="hidden" name="freetext_fontsize" value="<? echo $size; ?>"><input type="hidden" name="freetext_background" value="white">
 		<!-- obiges und unteres muss so hintereinander stehen, sonst gibt es zwischen den Elementen noch Textelemente -->
 		<div style="display:none; width:100%;">
 			<img title="Freitext löschen" onclick="delete_freetext(this);" onmouseover="this.style.cursor='pointer';" style="position: absolute; bottom:3px; left:0px" src="graphics/symbol_delete.gif">
 			<img title="Schrift verkleinern" onclick="reduce_fontsize(this);" onmouseover="this.style.cursor='pointer';" style="position: absolute; bottom:4px; left:20px" src="graphics/minus.gif">
 			<img title="Schrift vergrößern" onclick="increase_fontsize(this);" onmouseover="this.style.cursor='pointer';" style="position: absolute; bottom:4px; left:32px" src="graphics/plus.gif">
+			<img title="Hintergrund" onclick="switch_backgound(this);" onmouseover="this.style.cursor='pointer';" style="position: absolute; bottom:4px; left:44px" src="graphics/outline12.jpg">
 			<img title="Größe ändern" onmousedown="start_resize(event);" onmouseout="this.style.cursor='default';" onmouseup="deactivate();" onmouseover="this.style.cursor='se-resize';" style="position: absolute; bottom:0px; right:0px" src="graphics/resize.gif">
 		</div></div>
 </div>

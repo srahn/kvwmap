@@ -8535,10 +8535,12 @@ class GUI {
 					$boxwidth = ($this->formvars['freetext_width'.$j]+6)/$ratio;
 					$boxheight = ($this->formvars['freetext_height'.$j]+8)/$ratio;
 					$fontsize = $this->formvars['freetext_fontsize'.$j]/$ratio;
-					$this->Docu->pdf->setColor(1,1,1);
-					$this->Docu->pdf->filledRectangle($posx, $posy-$boxheight, $boxwidth, $boxheight);
-					$this->Docu->pdf->setColor(0,0,0);
-					$this->Docu->pdf->Rectangle($posx, $posy-$boxheight, $boxwidth, $boxheight);
+					if ($this->formvars['freetext_backgound' . $j] != '') {
+						$this->Docu->pdf->setColor(1,1,1);
+						$this->Docu->pdf->filledRectangle($posx, $posy-$boxheight, $boxwidth, $boxheight);
+						$this->Docu->pdf->setColor(0,0,0);
+						$this->Docu->pdf->Rectangle($posx, $posy-$boxheight, $boxwidth, $boxheight);
+					}
 
 					$this->formvars['freetext'.$j] = str_replace(chr(10), ';', $this->formvars['freetext'.$j]);
 					$this->formvars['freetext'.$j] = str_replace(chr(13), '', $this->formvars['freetext'.$j]);
