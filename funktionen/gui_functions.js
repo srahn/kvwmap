@@ -25,6 +25,8 @@ var mapimg, mapimg0, mapimg3, mapimg4;
 var compare_clipping = false;
 var formdata = new FormData();
 root.changed_form_fields = new Array();
+const loaded_param_preview_urls = new Set();
+let timer;
 
 window.addEventListener("beforeunload", function (e) {
 	if (
@@ -1083,6 +1085,17 @@ function custom_select_click(option) {
 		field.onchange();
 	}
 	toggle_custom_select(field.id);
+}
+
+function layer_param_review(layer_id, param_name, param_value) {
+	clearTimeout(timer);
+	const url = 'only_layer_id=' + layer_id + '&layer_params[' + param_name + ']=' + param_value;
+	const delay = loaded_param_preview_urls.has(url) ? 0 : 300;
+	timer = setTimeout(() => {
+		loaded_param_preview_urls.add(url);
+		get_map(mapimg0, url);
+		get_layer_legend(layer_id, '&layer_params[' + param_name + ']=' + param_value);
+	}, delay);
 }
 
 
