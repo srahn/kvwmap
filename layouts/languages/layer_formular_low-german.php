@@ -28,6 +28,7 @@
 	$strID = "ID";
 	$strIdAttribute = "ID-Spalte";
 	$strLabelAngleItem = "Labelangleitem";
+	$strLabelAngleItemToolTip = "Überschreibt Angel der Klassen Label!";
 	$strLabelItem = "Labelitem";
 	$strLabelMaxScale = "Labelmaxscale";
 	$strLabelMinScale = "Labelminscale";

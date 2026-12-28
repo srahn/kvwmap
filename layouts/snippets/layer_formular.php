@@ -757,7 +757,8 @@ from
 					<tr>
 						<th class="fetter" align="right" style="border-bottom:1px solid #C3C7C3"><?php echo $strLabelAngleItem; ?></th>
 						<td colspan=2 style="border-bottom:1px solid #C3C7C3">
-								<input name="labelangleitem" type="text" value="<?php echo $this->formvars['labelangleitem']; ?>" size="50" maxlength="100">
+								<input name="labelangleitem" type="text" value="<?php echo $this->formvars['labelangleitem']; ?>" size="50" maxlength="100">&nbsp;
+								<span data-tooltip="<? echo $strLabelAngleItemToolTip; ?>"></span>
 						</td>
 					</tr>
 					<tr>

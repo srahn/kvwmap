@@ -29,6 +29,7 @@
 	$strID = "Số ID";
 	$strIdAttribute = "ID-Column";
 	$strLabelAngleItem = "Mục góc gán nhãn";
+	$strLabelAngleItemToolTip = "Overwrites Angel of Class Labels!";
 	$strLabelItem = "Mục gán nhãn";
 	$strLabelMaxScale = "Tỉ lệ nhãn tối đa";
 	$strLabelMinScale = "Tỉ lệ nhãn tối thiểu";

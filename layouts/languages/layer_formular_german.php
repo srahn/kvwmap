@@ -48,6 +48,7 @@
 	$strIdentifierText = "Kennungstext";
 	$strImagefile = "Grafikdatei";
 	$strLabelAngleItem = "Labelangleitem";
+	$strLabelAngleItemToolTip = "Überschreibt Angel der Klassen Label!";
 	$strLabelItem = "Labelitem";
 	$strLabelItemHelp = "Hier können die Attribute festgelegt werden, die in der Beschriftungsauswahl in den Layer-Optionen zur Verfügung stehen sollen. Vorausgewählt ist standardmäßig das erste Attribut. Wenn im Data-Feld eine Unterabfrage verwendet wird, müssen die Attribute dort abgefragt werden.";
 	$strLabelMaxScale = "Labelmaxscale";

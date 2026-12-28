@@ -46,6 +46,7 @@
 	$strIdentifierText = "Identifier text";
 	$strImagefile = "Imagefile";
 	$strLabelAngleItem = "Labelangleitem";
+	$strLabelAngleItemToolTip = "Overwrites Angel of Class Labels!";
 	$strLabelItem = "Labelitem";
 	$strLabelMaxScale = "Labelmaxscale";
 	$strLabelMinScale = "Labelminscale";

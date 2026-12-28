@@ -30,6 +30,7 @@
 	$strID = "ID";
 	$strIdAttribute = "ID-Column";
 	$strLabelAngleItem = "powierzchnia etykiety";
+	$strLabelAngleItemToolTip = "Overwrites Angel of Class Labels!";
 	$strLabelItem = "etykieta";
 	$strLabelMaxScale = "minimalna skala wyświetlania";
 	$strLabelMinScale = "maksymalna skala wyświetlania";

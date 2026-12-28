@@ -5328,7 +5328,7 @@ class GUI {
 					$min = $max = $onkeyup = NULL;	?>
 					<tr>
 						<td class="px13"><?
-							echo key($this->styledaten); ?>
+							echo ucfirst(key($this->styledaten)); ?>
 						</td>
 						<td class="style-value-column"><?
 							switch (key($this->styledaten)) {
@@ -5439,72 +5439,77 @@ class GUI {
     $mapDB = new db_mapObj($this->Stelle->id,$this->user->id);
 		$this->layer = $mapDB->get_Layer($this->formvars['layer_id']);
     $this->labeldaten = $mapDB->get_Label($this->formvars['label_id']);
-    if(count($this->labeldaten) > 0){
-      echo'
-        <table align="left" border="0" cellspacing="0" cellpadding="3">';
-      for($i = 0; $i < count($this->labeldaten); $i++){
-        echo'
-          <tr>
-            <td class="px13">
-							'.key($this->labeldaten).'</td><td>';
-							switch(key($this->labeldaten)){
-								case 'anglemode' : {
-									echo FormObject::createSelectField(
-											'label_'.key($this->labeldaten),
-											array(
-												array('value' => NULL, 'output' => ''),
-												array('value' => MS_AUTO, 'output' => 'AUTO'),
-												array('value' => MS_AUTO2, 'output' => 'AUTO2'),
-												array('value' => MS_FOLLOW, 'output' => 'FOLLOW'),
-											),
-											$this->labeldaten[key($this->labeldaten)],
-											1,
-											"width: 87px",
-											"",
-											"",
-											"",
-											'labelFormField',
-											""
-										);
-								}break;								
-								
-								case 'position' : {
-									echo FormObject::createSelectField(
-											'label_'.key($this->labeldaten),
-											array(
-												array('value' => 0, 'output' => 'oben links'),
-												array('value' => 6, 'output' => 'oben mittig'),
-												array('value' => 2, 'output' => 'oben rechts'),
-												array('value' => 5, 'output' => 'mittig links'),
-												array('value' => 8, 'output' => 'mittig'),
-												array('value' => 4, 'output' => 'mittig rechts'),
-												array('value' => 3, 'output' => 'unten links'),
-												array('value' => 7, 'output' => 'unten mittig'),
-												array('value' => 1, 'output' => 'unten rechts'),
-												array('value' => 9, 'output' => 'auto')
-											),
-											$this->labeldaten[key($this->labeldaten)],
-											1,
-											"width: 87px",
-											"",
-											"",
-											"",
-											'labelFormField',
-											""
-										);
-							}break;
-
-							case 'the_force' : case 'partials' :{
-								echo '<input class="labelFormField" name="label_'.key($this->labeldaten).'" type="checkbox" value="1" '.($this->labeldaten[key($this->labeldaten)] == 1 ? 'checked="true"' : '').'>';
-							}break;
-
-              default : echo '<input class="labelFormField" name="label_'.key($this->labeldaten).'" size="11" type="text" value="'.$this->labeldaten[key($this->labeldaten)].'">';
-							}
-        echo'
-            </td>
-          </tr>';
-        next($this->labeldaten);
-      }
+    if (count($this->labeldaten) > 0) { ?>
+			<table align="left" border="0" cellspacing="0" cellpadding="3"><?
+      for ($i = 0; $i < count($this->labeldaten); $i++) {
+				$label = ucfirst(key($this->labeldaten));
+				$info = '';
+				switch (key($this->labeldaten)) {
+					case 'angle' : {
+						$field = '<input class="labelFormField" name="label_'.key($this->labeldaten).'" size="11" type="text" value="'.$this->labeldaten[key($this->labeldaten)].'">';
+						$info = '<span data-tooltip="Wird überschrieben durch Labelangleitem falls für den Layer gesetzt."><span>';
+					} break;
+					case 'anglemode' : {
+						$field = FormObject::createSelectField(
+							'label_'.key($this->labeldaten),
+							array(
+								array('value' => NULL, 'output' => ''),
+								array('value' => MS_AUTO, 'output' => 'AUTO'),
+								array('value' => MS_AUTO2, 'output' => 'AUTO2'),
+								array('value' => MS_FOLLOW, 'output' => 'FOLLOW'),
+							),
+							$this->labeldaten[key($this->labeldaten)],
+							1,
+							"width: 87px",
+							"",
+							"",
+							"",
+							'labelFormField',
+							""
+						);
+					} break;
+					case 'position' : {
+						$field = FormObject::createSelectField(
+							'label_'.key($this->labeldaten),
+							array(
+								array('value' => 0, 'output' => 'oben links'),
+								array('value' => 6, 'output' => 'oben mittig'),
+								array('value' => 2, 'output' => 'oben rechts'),
+								array('value' => 5, 'output' => 'mittig links'),
+								array('value' => 8, 'output' => 'mittig'),
+								array('value' => 4, 'output' => 'mittig rechts'),
+								array('value' => 3, 'output' => 'unten links'),
+								array('value' => 7, 'output' => 'unten mittig'),
+								array('value' => 1, 'output' => 'unten rechts'),
+								array('value' => 9, 'output' => 'auto')
+							),
+							$this->labeldaten[key($this->labeldaten)],
+							1,
+							"width: 87px",
+							"",
+							"",
+							"",
+							'labelFormField',
+							""
+						);
+					} break;
+					case 'the_force' : case 'partials' :{
+						$field = '<input class="labelFormField" name="label_'.key($this->labeldaten).'" type="checkbox" value="1" '.($this->labeldaten[key($this->labeldaten)] == 1 ? 'checked="true"' : '').'>';
+					} break;
+					default : {
+						$field = '<input class="labelFormField" name="label_'.key($this->labeldaten).'" size="11" type="text" value="'.$this->labeldaten[key($this->labeldaten)].'">';
+					}
+				} ?>
+        <tr>
+          <td class="px13">
+						<? echo $label; ?> <? echo $info; ?>
+					</td>
+					<td>
+						<? echo $field; ?>
+					</td>
+				</tr><?
+				next($this->labeldaten);
+			}
 			if($this->layer['editable']){
 				echo'
           <tr>
