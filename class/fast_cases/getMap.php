@@ -42,6 +42,48 @@ function split_id($id): array {
 	return [$parts[1], $parts[0]];
 }
 
+function getMapServerVersion() {
+	if (function_exists('msGetVersionInt')) {
+		$version = msGetVersionInt();
+	} 
+	elseif (function_exists('ms_GetVersionInt')) {
+		$version = ms_GetVersionInt();
+	} 
+	else {
+		return 0;
+	}
+	$major = intdiv($version, 10000);
+	$minor = intdiv($version % 10000, 100);
+	$patch = $version % 100;
+	return (int)($major . $minor . $patch);
+}
+
+if (!defined('MAPSERVERVERSION')) {
+	define('MAPSERVERVERSION', getMapServerVersion());
+}
+
+function split_id($id): array {
+	if (strpos($id, '_') === false) {
+		if ($id > 0) {
+			return [$id, 'layer'];
+		}
+		else {
+			return [abs($id), 'rollenlayer'];
+		}
+	}
+	$parts = explode('_', $id, 2);
+	if ($parts[0] === 'cl') {
+		return [$parts[1], 'collection_layer'];
+	}
+	if ($parts[0] === 'cg') {
+		return [$parts[1], 'collection_group'];
+	}
+	if ($parts[0] === 'c') {
+		return [$parts[1], 'collection'];
+	}
+	return [$parts[1], $parts[0]];
+}
+
 function before_last($txt, $delimiter) {
 	#echo '<br>Return the part of ' . $txt . ' before the last occurence of ' . $delimiter;
 	if (!$delimiter) {
@@ -3166,6 +3208,5 @@ class db_mapObj {
 		}
 		return $Labels;
 	}
-
 }
 ?>

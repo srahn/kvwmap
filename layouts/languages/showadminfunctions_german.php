@@ -5,11 +5,13 @@
 	$strCreateRandomPassword = "Erzeuge zufälliges Passwort";
 	$strFurtherOptions = "weitere Funktionen";
 	$strSaveAllLayerAttributes = "Alle Layerattribute speichern";
-	$strWriteEmptyFilters = "leere Filter neu schreiben";
+	$strSearchTableUsages = "Suche nach Verwendung von Tabellennamen";
+	$strShowConstants = "Zeige Konstanten";
 	$strShowMobileLog  =  "Zeige kvmobile Logfiles";
 	$strTitle = "Administrationsfunktionen";
 	$strUpdate = "Aktualisieren";
 	$strUpdateCode = "Aktualisierung des Quellcodes und der Datenbanken";
 	$strUpdateDBs = "Aktualisierung der Datenbanken";
 	$strValue = "Wert";
+	$strWriteEmptyFilters = "leere Filter neu schreiben";
 ?>

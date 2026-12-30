@@ -240,7 +240,7 @@ function toggleGroup(group, show){
 				</tr>
 				<tr style="border:1px solid #C3C7C3;">
 					<td align="center">
-						<span class="fett" onclick="$('#show_constants').toggle();"><a href="#">Zeige Konstanten an</a></span>
+						<span class="fett" onclick="$('#show_constants').toggle();"><a href="#"><? echo $strShowConstants; ?></a></span>
 						<style>
 							.constant-name {
 								width: 40%;
@@ -269,6 +269,9 @@ function toggleGroup(group, show){
 							} ?>
 						</div>
 					</td>
+				</tr>
+				<tr style="border:1px solid #C3C7C3;">
+					<td align="center"><span class="fett"><a href="index.php?go=Administratorfunktionen&func=search_table_usages&csrf_token=<? echo $_SESSION['csrf_token']; ?>"><? echo $strSearchTableUsages; ?></a></span></td>
 				</tr><?php
 				if ($this->plugin_loaded('mobile')) { ?>
 					<tr style="border:1px solid #C3C7C3;">

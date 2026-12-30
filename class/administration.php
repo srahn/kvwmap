@@ -505,6 +505,338 @@ class administration{
 		}
 	}
 
+	function search_in_layer_pfad($search_term) {
+		$pattern = "'(^|[\\s.])(' || regexp_replace($1::text, '([.^$*+?()\\[\\]{}|\\\\])', '\\\\\\1', 'g') || ')(\\s|,|;|\\)|$)'";
+
+		$sql = "
+			SELECT
+				concat_ws(' ', 'Layer', name, '(id:', layer_id || ')', 'Spalte pfad') AS vorkommen_in,
+				pfad AS text,
+				concat_ws(' ', 'Position', regexp_instr(pfad, " . $pattern . ", 1, 1, 0, 'i', 2)) AS position
+			FROM
+				kvwmap.layer
+			WHERE
+				pfad ~* (" . $pattern . ")
+		";
+
+		$params = [$search_term];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
+
+	function search_in_layer_data($search_term) {
+		$pattern = "'(^|[\\s.])(' || regexp_replace($1::text, '([.^$*+?()\\[\\]{}|\\\\])', '\\\\\\1', 'g') || ')(\\s|,|;|\\)|$)'";
+
+		$sql = "
+			SELECT
+				concat_ws(' ', 'Layer', name, '(id:', layer_id || ')', 'Spalte data') AS vorkommen_in,
+				data AS text,
+				concat_ws(' ', 'Position', regexp_instr(data, " . $pattern . ", 1, 1, 0, 'i', 2)) AS position
+			FROM
+				kvwmap.layer
+			WHERE
+				data ~* (" . $pattern . ")
+		";
+		$params = [$search_term];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
+
+	function search_in_layer_maintable($search_term) {
+		$sql = "
+			SELECT
+				concat_ws(' ', 'Layer', name, '(id:', layer_id || ')', 'Spalte maintable') AS vorkommen_in,
+				maintable AS text,
+				concat_ws(' ', 'Position', POSITION($1::text IN maintable)) AS position
+			FROM
+				kvwmap.layer
+			WHERE
+				maintable = $1::text
+		";
+		$params = [$search_term];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
+
+	function search_in_attribute_options($search_term) {
+		$pattern = "'(^|[\\s.])(' || regexp_replace($1::text, '([.^$*+?()\\[\\]{}|\\\\])', '\\\\\\1', 'g') || ')(\\s|,|;|\\)|$)'";
+
+		$sql = "
+			SELECT
+				concat_ws(' ', 'layer_id:', layer_id, 'attribute:', name, 'Spalte options') AS vorkommen_in,
+				options AS text,
+				concat_ws(' ', 'Position', regexp_instr(options, " . $pattern . ", 1, 1, 0, 'i', 2)) AS position
+			FROM
+				kvwmap.layer_attributes
+			WHERE
+				options ~* (" . $pattern . ")
+		";
+		$params = [$search_term];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
+
+	function search_in_layer_parameter($search_term) {
+		$pattern = "'(^|[\\s.])(' || regexp_replace($1::text, '([.^$*+?()\\[\\]{}|\\\\])', '\\\\\\1', 'g') || ')(\\s|,|;|\\)|$)'";
+
+		$sql = "
+			SELECT
+				concat_ws(' ', 'Parameter:', key, '(id:', id || ')', 'Spalte options_sql') AS vorkommen_in,
+				options_sql AS text,
+				concat_ws(' ', 'Position', regexp_instr(options_sql, " . $pattern . ", 1, 1, 0, 'i', 2)) AS position
+			FROM
+				kvwmap.layer_parameter
+			WHERE
+				options_sql ~* (" . $pattern . ")
+		";
+		$params = [$search_term];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
+
+	function search_in_custom_code($search_term, $dir, $context_lines = 2, $extensions = array('php', 'js')) {
+		$results = array();
+
+		// Begrenzung vor und nach dem Suchbegriff (preg_quote escaped Sonderzeichen)
+		$pattern = '/(?<=^|[\s."\'`])' . preg_quote($search_term, '/') . '(?=$|[\s"\'`])/mi';
+
+		if (!is_dir($dir)) {
+			return array(
+				'success' => true,
+				'results' => $results
+			);
+		}
+
+		$iterator = new RecursiveIteratorIterator(
+			new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+			RecursiveIteratorIterator::LEAVES_ONLY
+		);
+
+		foreach ($iterator as $file) {
+			if (!$file->isFile() || !$file->isReadable()) {
+				continue;
+			}
+
+			// Optional nur bestimmte Endungen, z. B. array('php', 'js')
+			if (!empty($extensions) && !in_array(strtolower($file->getExtension()), $extensions, true)) {
+				continue;
+			}
+
+			// Große Dateien überspringen (hier 5 MB)
+			if ($file->getSize() > 5 * 1024 * 1024) {
+				continue;
+			}
+
+			// Binärdateien erkennen: NUL-Byte in den ersten 8 KB
+			$handle = fopen($file->getPathname(), 'rb');
+			if ($handle === false) {
+				continue;
+			}
+			$head = fread($handle, 8192);
+			fclose($handle);
+			if ($head !== false && strpos($head, "\0") !== false) {
+				continue;
+			}
+
+			$lines = file($file->getPathname(), FILE_IGNORE_NEW_LINES);
+			if ($lines === false) {
+				continue;
+			}
+
+			foreach ($lines as $index => $line) {
+				if (!preg_match($pattern, $line, $match, PREG_OFFSET_CAPTURE)) {
+					continue;
+				}
+
+				$from = max(0, $index - $context_lines);
+				$to   = min(count($lines) - 1, $index + $context_lines);
+
+				$context = array();
+				for ($i = $from; $i <= $to; $i++) {
+					$context[$i + 1] = trim($lines[$i]); // Schlüssel = Zeilennummer
+				}
+
+				$results[] = array(
+					'vorkommen_in' => 'Datei: ' . $file->getFilename(),
+					'text'         => implode("\n", $context),
+					'position'     => 'Zeile ' . ($index + 1) . ', Spalte ' . ($match[0][1] + 1)
+				);
+			}
+		}
+		return array('success' => true, 'results' => $results);
+	}
+
+	/**
+	 * Sucht in den Definitionen aller Views der angegebenen Schemas nach einer Tabelle.
+	 *
+	 * @param string   $search_term Tabellenname, nach dem gesucht wird
+	 * @param array    $schemas     Schemanamen, z. B. array('mvbio', 'kvwmap')
+	 * @return array   Zeilen mit vorkommen_in, text, position
+	 */
+	function search_in_views($search_term, $schemas) {
+		if ($search_term === '' || empty($schemas)) {
+			return array(
+				'success' => true,
+				'results' => array()
+			);
+		}
+
+		// PHP-Array in ein PostgreSQL-Array-Literal umwandeln: {"a","b"}
+		$schema_literal = '{' . implode(',', array_map(function($schema) {
+			return '"' . str_replace(array('\\', '"'), array('\\\\', '\\"'), $schema) . '"';
+		}, $schemas)) . '}';
+
+		$sql = <<<'SQL'
+			WITH p AS (
+				SELECT
+					'(from|join)\s+(?:"?\w+"?\.)?"?(' || regexp_replace($1::text, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g') || ')"?(?=\s|,|;|\)|$)' AS pattern
+			)
+			SELECT
+				concat_ws(' ', 'View', v.schemaname || '.' || v.viewname) AS vorkommen_in,
+				v.definition AS text,
+				concat_ws(' ', 'Position', regexp_instr(v.definition, p.pattern, 1, 1, 0, 'i', 2)) AS position
+			FROM
+				pg_views v,
+				p
+			WHERE
+				v.schemaname = ANY($2::text[])
+				AND v.definition ~* p.pattern
+			ORDER BY
+				v.schemaname,
+				v.viewname
+		SQL;
+
+		$params = [$search_term, $schema_literal];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
+
+	/**
+	 * Sucht in den Definitionen aller Materialized Views der angegebenen Schemas nach einer Tabelle.
+	 *
+	 * @param string   $search_term Tabellenname, nach dem gesucht wird
+	 * @param array    $schemas     Schemanamen, z. B. array('mvbio', 'kvwmap')
+	 * @return array   Zeilen mit vorkommen_in, text, position
+	 */
+	function search_in_materialized_views($search_term, $schemas) {
+		if ($search_term === '' || empty($schemas)) {
+			return array(
+				'success' => true,
+				'results' => array()
+			);
+		}
+
+		// PHP-Array in ein PostgreSQL-Array-Literal umwandeln: {"a","b"}
+		$schema_literal = '{' . implode(',', array_map(function($schema) {
+			return '"' . str_replace(array('\\', '"'), array('\\\\', '\\"'), $schema) . '"';
+		}, $schemas)) . '}';
+
+		$sql = <<<'SQL'
+			WITH p AS (
+				SELECT
+					'(from|join)\s+(?:"?\w+"?\.)?"?(' || regexp_replace($1::text, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g') || ')"?(?=\s|,|;|\)|$)' AS pattern
+			)
+			SELECT
+				concat_ws(' ', 'Materialized View', m.schemaname || '.' || m.matviewname) AS vorkommen_in,
+				m.definition AS text,
+				concat_ws(' ', 'Position', regexp_instr(m.definition, p.pattern, 1, 1, 0, 'i', 2)) AS position
+			FROM
+				pg_matviews m,
+				p
+			WHERE
+				m.schemaname = ANY($2::text[])
+				AND m.definition ~* p.pattern
+			ORDER BY
+				m.schemaname,
+				m.matviewname
+		SQL;
+
+		$params = [$search_term, $schema_literal];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
+
+	/**
+	 * Sucht in den Definitionen aller Funktionen der angegebenen Schemas nach einer Tabelle.
+	 *
+	 * @param string   $search_term Tabellenname, nach dem gesucht wird
+	 * @param array    $schemas     Schemanamen, z. B. array('mvbio', 'kvwmap')
+	 * @return array   Zeilen mit vorkommen_in, text, position
+	 */
+
+	function search_in_functions($search_term, $schemas) {
+		if ($search_term === '' || empty($schemas)) {
+			return array(
+				'success' => true,
+				'results' => array()
+			);
+		}
+
+		// PHP-Array in ein PostgreSQL-Array-Literal umwandeln: {"a","b"}
+		$schema_literal = '{' . implode(',', array_map(function($schema) {
+			return '"' . str_replace(array('\\', '"'), array('\\\\', '\\"'), $schema) . '"';
+		}, $schemas)) . '}';
+
+		$sql = <<<'SQL'
+			WITH p AS (
+				SELECT
+					'(from|join|into|update|using)\s+(?:"?\w+"?\.)?"?(' || regexp_replace($1::text, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g') || ')"?(?=\s|,|;|\)|$)' AS pattern
+			)
+			SELECT
+				concat_ws(' ', 'Funktion', n.nspname || '.' || f.proname || '(' || pg_get_function_identity_arguments(f.oid) || ')') AS vorkommen_in,
+				f.prosrc AS text,
+				concat_ws(' ', 'Position', regexp_instr(f.prosrc, p.pattern, 1, 1, 0, 'i', 2)) AS position
+			FROM
+				pg_proc f
+				JOIN pg_namespace n ON n.oid = f.pronamespace
+				JOIN pg_language l ON l.oid = f.prolang,
+				p
+			WHERE
+				n.nspname = ANY($2::text[])
+				AND f.prokind IN ('f', 'p')
+				AND l.lanname IN ('sql', 'plpgsql')
+				AND f.prosrc ~* p.pattern
+			ORDER BY
+				n.nspname,
+				f.proname
+		SQL;
+
+		$params = [$search_term, $schema_literal];
+		$ret = $this->pgdatabase->execSQL($sql, 4, 1, false, $params);
+		if (!$ret['success']) {
+			return array('success' => false, 'msg' => $ret['msg']);
+		}
+		$results = pg_fetch_all($ret['query'], PGSQL_ASSOC);
+		return array('success' => true, 'results' => $results);
+	}
 }
 
 ?>
