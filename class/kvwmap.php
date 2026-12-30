@@ -110,7 +110,6 @@ class GUI {
 	var $goNotExecutedInPlugins;
 	var $layer;
 	var $lb = '<br>';
-	var $lb = '<br>';
 
 	# Konstruktor
 	function __construct($main, $style, $mime_type) {
