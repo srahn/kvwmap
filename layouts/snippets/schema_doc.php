@@ -13,7 +13,13 @@
     table.desc th { background: #f4f4f4; text-align: left; }
     .required { color: red; font-weight: bold; }
     .type { font-family: monospace; }
+    .example {
+      font-family: Arial, sans-serif;
+      font-weight: normal;
+      font-size: smaller;
+    }
 </style>
+<div>Die hier beschriebenen Optionen müssen in JSON-Schreibweise angegeben werden.</div>
 <?php
   function render_schema_doc(string $schemaName): string {
     $file = 'schemas/attribute_options/' . $schemaName . ".json";
@@ -30,6 +36,7 @@
     $description = $schema['description'] ?? '';
     $properties = $schema['properties'] ?? [];
     $required = $schema['required'] ?? [];
+    $example = $schema['example'];
 
     $html = ""; ?>
 
@@ -79,6 +86,9 @@
     }
 
     $html .= "</table>";
+    if ($example) {
+      $html .= 'Beispiel:<br><div class="example">' . json_encode($example) . '</div>';
+    }
 
     return $html;
   }
