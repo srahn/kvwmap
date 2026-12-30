@@ -104,7 +104,7 @@ class pointeditor {
 		}
 		$kvps[] = $columnname . ' = ' . $wkb_geometry;
 		$sql = "
-			UPDATE " . $tablename . "
+			UPDATE ONLY " . $tablename . "
 			SET " . implode(', ', $kvps) . "
 			WHERE ".$this->oid_attribute." = '" . $oid . "'
 		";

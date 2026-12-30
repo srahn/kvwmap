@@ -63,8 +63,12 @@ class CronJob extends PgObject {
 		$dbname_from_job = $this->get('dbname');
 		$dbname_from_stelle = $this->gui->Stelle->pgdbname;
 		$dbname_from_gui = $this->gui->pgdatabase->dbName;
-		$dbname = (!empty($dbname_from_job) ? $dbname_from_job : (!empty($dbname_from_stelle) ? $dbname_from_stelle :  $dbname_from_gui));
-		#echo "<br>dbname from job: {$dbname_from_job}, stelle: {$dbname_from_stelle}, gui: {$dbname_from_gui}, chosen: {$dbname}";
+		if (!$dbname_from_gui) {
+			$pg_credentials = $this->gui->pgdatabase->get_object_credentials();
+			$dbname_from_gui = $pg_credentials['dbname'];
+		}
+
+		$dbname = ($dbname_from_job ?: $dbname_from_stelle ?: $dbname_from_gui);
 
 		if (!empty($this->get('time'))) {
 			if (!empty($this->get('query'))) {

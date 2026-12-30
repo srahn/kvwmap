@@ -32,6 +32,7 @@ if ($this->new_entry != true AND value_of($this->formvars, 'printversion') == ''
 						<td>
 							<span class="identifier_text">
 							<?
+								$output = [];
 								$identifier_attributes = explode(' ', $layer['identifier_text']);
 								for ($p = 0; $p < count($identifier_attributes); $p++) {
 									$output[$p] = $identifier_attributes[$p];

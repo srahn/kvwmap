@@ -155,7 +155,7 @@ body {
   gap: 0;
 }
 
-.collapsed, div:not(.gle_tabular)~.collapsedfull {
+.collapsed, .collapsedfull {
 	visibility: collapse;
   height: 0;
 	padding: 0 !important;
@@ -170,9 +170,9 @@ body {
 
 .collapsedfull *{
 	visibility: collapse !important;
-	margin: 0 !important;
-	width: 0;
-  padding: 0;
+	margin-top: 0 !important;
+/*	width: 0;
+  padding: 0; */
 }
 
 #copyrights_div table td {
@@ -2100,7 +2100,7 @@ a .preview_image_hover{
 	flex-wrap: wrap;
 	flex-direction: row;
 	justify-content: flex-start;
-	width: 100%;
+	width: 99%;
 }
 
 #contentdiv {
@@ -2149,7 +2149,7 @@ thead.gle th {
 .gle-view {
 	display: flex;
 	position: sticky;
-  right: 18px;
+  right: 8px;
   height: 18px;
 	clip-path: polygon(100% 0px, 100% 18px, calc(100% - 18px) 18px, calc(100% - 18px) 0px);
 	transition: clip-path 0.2s ease;

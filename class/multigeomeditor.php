@@ -167,7 +167,7 @@ class multigeomeditor {
 		}
 		$kvps[] = pg_quote($columnname) . ' = ' . $wkb_geometry;
 		$sql = "
-			UPDATE " . pg_quote($tablename) . "
+			UPDATE ONLY " . pg_quote($tablename) . "
 			SET " . implode(', ', $kvps) . "
 			WHERE " . pg_quote($this->oid_attribute) . " = '" . $oid . "'
 		";

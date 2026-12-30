@@ -441,7 +441,7 @@ class data_import_export {
 	function import_custom_gpx($filename, $pgdatabase, $epsg){
 		if(file_exists($filename)){
 			# tracks
-			$tablename = 'a'.strtolower(sonderzeichen_umwandeln(substr(basename($filename), 0, 15))). date("_Y_m_d_H_i_s", time());
+			$tablename = 'a'.strtolower(sonderzeichen_umwandeln(substr(basename($filename), 0, 15))) . '_tracks' . date("_Y_m_d_H_i_s", time());
 			$ret = $this->ogr2ogr_import(CUSTOM_SHAPE_SCHEMA, $tablename, $epsg, $filename, $pgdatabase, 'tracks', NULL, NULL, 'UTF8');
 			if ($ret !== 0) {
 				$custom_table['error'] = $ret;
@@ -477,7 +477,7 @@ class data_import_export {
 				$custom_table['tablename'] = $tablename;
 				$custom_tables[] = $custom_table;
 				# waypoints
-				$tablename = 'a'.strtolower(sonderzeichen_umwandeln(basename($filename))). date("_Y_m_d_H_i_s", time());
+				$tablename = 'a'.strtolower(sonderzeichen_umwandeln(basename($filename))) . '_waypoints' . date("_Y_m_d_H_i_s", time());
 				$this->ogr2ogr_import(CUSTOM_SHAPE_SCHEMA, $tablename, $epsg, $filename, $pgdatabase, 'waypoints', NULL, NULL, 'UTF8');
 				$sql = $this->rename_reserved_attribute_names(CUSTOM_SHAPE_SCHEMA, $tablename);
 				$ret = $pgdatabase->execSQL($sql,4, 0);

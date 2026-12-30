@@ -6451,7 +6451,8 @@ class GUI {
 			$auto_class_attribute = $this->formvars['klass_'.$this->formvars['chosen_layer_id']];
 			$result= $this->qlayerset[0]['shape'];
 		}
-		$this->createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute, $result);
+		$this->formvars['sql_' . $this->formvars['chosen_layer_id']] = str_ireplace([';', 'union '], '', $this->formvars['sql_' . $this->formvars['chosen_layer_id']]);
+		$this->createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute, $result, $this->formvars['sql_' . $this->formvars['chosen_layer_id']]);
 		$this->loadMap('DataBase');
     if ($oids != '') {
       # Polygon abfragen und Extent setzen
@@ -6549,7 +6550,7 @@ class GUI {
 		$this->zoomto_dataset();
 	}
 
-	function createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute = NULL, $result = NULL){
+	function createZoomRollenlayer($dbmap, $layerdb, $layerset, $oids, $auto_class_attribute = NULL, $result = NULL, $sql = ''){
 		# Layer erzeugen
 		$data = $dbmap->getData($layerset[0]['layer_id']);
 		$data_parts = getDataParts($data);
@@ -6587,9 +6588,16 @@ class GUI {
 			$select .= $oid." IN ('" . implode("','", $oids) . "')";
 		}
 		else {
+			# Where-Klausel aus Sachdatenabfrage-SQL
+			if (strpos($sql, 'as query') !== false) {
+				$where = substr($sql,	strrpos(strtolower($sql), 'as query') + 9);
+			}
 			$wherepos = strpos(strtolower($select), 'where');
-			if($wherepos === false){
-				$select .= " WHERE true";
+			if ($wherepos === false) {
+				$select .= $where;
+			}
+			else {
+				$select .= ' AND ' . substr($where, 5);
 			}
 		}
 
@@ -11562,7 +11570,7 @@ class GUI {
 		}
 		if (!empty($instead_updates)) {			# statt zu Löschen sollen hier nur die Auto-Felder gesetzt werden
 			$sql = "
-				UPDATE
+				UPDATE ONLY
 					" . pg_quote($layer['maintable']) . "
 				SET
 					" . implode(', ', $instead_updates) . "
@@ -11646,7 +11654,7 @@ class GUI {
 				}
 
 				$sql = "
-					DELETE FROM
+					DELETE FROM ONLY 
 						" . pg_quote($layer['maintable']) . "
 					WHERE
 						" . pg_quote($layer['oid']) . " = '" . $oid . "'
@@ -16960,7 +16968,7 @@ class GUI {
 							$where_condition = $layerset[$layer_id][0]['oid'] . " = '" . $oid . "'";
 
 							$sql = $sql_lock . "
-								UPDATE
+								UPDATE ONLY
 									" . pg_quote($tablename) . "
 								SET
 									" . implode(', ', $attributes_set) . "
@@ -19226,7 +19234,7 @@ class GUI {
 														'', 																													# option_class
 														'',																														# onclick
 														($hover_preview ? "if (document.SVG.getSVGDocument().getElementById('mapimg3') == null) {add_split_mapimgs();get_map(mapimg3, 'not_layer_id=" . $layer_id . "');}" : ""),				# onmouseenter
-														($hover_preview ? "get_map(mapimg0, 'only_layer_id=" . $layer_id . "&layer_params[" . $param['key'] . "]=' + this.dataset.value); get_layer_legend(" . $layer_id . ", '&layer_params[" . $param['key'] . "]=' + this.dataset.value);" : "")		# option_onmouseenter
+														($hover_preview ? "layer_param_review(" . $layer_id . ", '" . $param['key'] . "', this.dataset.value);" : "")		# option_onmouseenter
 													)
 												).'
 											</td>

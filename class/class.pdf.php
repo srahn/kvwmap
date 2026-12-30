@@ -140,7 +140,7 @@ class Cpdf
       *
       * @var string
       */
-    public $allowedTags = 'b|strong|i|uline|alink:?.*?|ilink:?.*?|color:?[0-9,.]{0,}';
+    public $allowedTags = 'b|strong|i|uline|box|alink:?.*?|ilink:?.*?|color:?[0-9,.]{0,}';
 
     /**
      * used to either embed or not embed the ttf/pfb font program.
